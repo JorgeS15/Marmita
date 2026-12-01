@@ -100,7 +100,10 @@
 
 		<label class="toggle">
 			<input type="checkbox" bind:checked={labelPrefs.showQr} onchange={saveLabelPrefs} />
-			<span><strong>Código QR</strong><span class="muted small">Abre o item ao ler com o telemóvel.</span></span>
+			<span
+				><strong>Código QR</strong>{#if labelPrefs.hints}<span class="muted small">Abre o item ao ler com o telemóvel.</span
+					>{/if}</span
+			>
 		</label>
 
 		<PrinterControls {ha} {haConfigured} />

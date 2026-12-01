@@ -3,6 +3,11 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.14.3] - 2026-12-01
+
+### Added
+- **Definições → Etiquetadora → "Mostrar explicações nas etiquetas"**: desligada, esconde os textos de ajuda das páginas de etiquetas. São eles: como ligar a etiquetadora, o aviso do Brave, a explicação do PNG e da impressão em papel, a legenda da pré-visualização, o "Rodar 180°", o código QR e a etiqueta livre. Os erros e os estados (ex.: "O item não tem data") aparecem sempre. Fica guardado no dispositivo.
+
 ## [1.14.2] - 2026-12-01
 
 ### Changed

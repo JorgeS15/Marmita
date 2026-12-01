@@ -98,9 +98,12 @@
 				<!-- Zona segura: o texto fica entre estas marcas (a posição no rolo varia uns mm). -->
 				<span class="safe" style="left:{(dots.marginX / dots.width) * 100}%;right:{(dots.marginX / dots.width) * 100}%" aria-hidden="true"></span>
 			</div>
-			<p class="muted small" style="margin:0">
-				{sizeInfo.label} · {dots.width} × {dots.height} pontos, a preto e branco como sai na etiquetadora.
-			</p>
+			{#if labelPrefs.hints}
+				<p class="muted small" style="margin:0">
+					{sizeInfo.label} · {dots.width} × {dots.height} pontos, a preto e branco como sai na etiquetadora. O texto fica
+					entre as linhas tracejadas.
+				</p>
+			{/if}
 		</section>
 
 		<section class="card stack">
@@ -163,7 +166,7 @@
 				<input type="checkbox" bind:checked={labelPrefs.showQr} onchange={saveLabelPrefs} />
 				<span>
 					<strong>Código QR</strong>
-					<span class="muted small">Ao ler com a câmara do telemóvel, abre este item no Marmita.</span>
+					{#if labelPrefs.hints}<span class="muted small">Ao ler com a câmara do telemóvel, abre este item no Marmita.</span>{/if}
 				</span>
 			</label>
 			<label class="field">
@@ -176,10 +179,12 @@
 			<button class="btn" onclick={download} disabled={!png}>Descarregar PNG</button>
 			<button class="btn" onclick={() => window.print()} disabled={!png}>Imprimir em papel</button>
 		</div>
-		<p class="muted small" style="margin:0">
-			O PNG pode ser aberto na app da Marklife. "Imprimir em papel" serve para uma impressora normal: as etiquetas saem
-			ao tamanho real, com contorno para recortar.
-		</p>
+		{#if labelPrefs.hints}
+			<p class="muted small" style="margin:0">
+				O PNG pode ser aberto na app da Marklife. "Imprimir em papel" serve para uma impressora normal: as etiquetas saem
+				ao tamanho real, com contorno para recortar.
+			</p>
+		{/if}
 	</div>
 
 	{#if png}

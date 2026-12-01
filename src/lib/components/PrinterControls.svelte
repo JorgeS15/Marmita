@@ -74,11 +74,13 @@
 	</div>
 {:else}
 	{#if etiquetadora.error}<p class="alert" role="alert" style="margin:0">{etiquetadora.error}</p>{/if}
-	<p class="muted small" style="margin:0">
-		Liga a etiquetadora Marklife P15 (ou compatível) e fecha a app da Marklife: só aceita uma ligação de cada vez. A
-		ligação mantém-se enquanto a app estiver aberta.
-	</p>
-	{#if brave && !etiquetadora.error}
+	{#if labelPrefs.hints}
+		<p class="muted small" style="margin:0">
+			Liga a etiquetadora Marklife P15 (ou compatível) e fecha a app da Marklife: só aceita uma ligação de cada vez. A
+			ligação mantém-se enquanto a app estiver aberta.
+		</p>
+	{/if}
+	{#if brave && labelPrefs.hints && !etiquetadora.error}
 		<p class="alert warn small" style="margin:0">
 			Estás no Brave, que traz o Bluetooth para sites desligado. Se nada acontecer, abre <code>brave://flags</code>,
 			procura "Web Bluetooth", ativa e reinicia o Brave (ou usa o Chrome{ha ? ', ou escolhe "Home Assistant" acima' : ''}).
@@ -101,7 +103,9 @@
 		</label>
 		<label class="toggle flip">
 			<input type="checkbox" bind:checked={labelPrefs.flip} onchange={saveLabelPrefs} />
-			<span><strong>Rodar 180°</strong><span class="muted small">Se o texto sair ao contrário.</span></span>
+			<span
+				><strong>Rodar 180°</strong>{#if labelPrefs.hints}<span class="muted small">Se o texto sair ao contrário.</span>{/if}</span
+			>
 		</label>
 	</div>
 {/if}
