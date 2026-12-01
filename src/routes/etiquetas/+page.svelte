@@ -1,10 +1,11 @@
 <script>
 	// Etiqueta livre: texto à escolha (frascos e sacos abertos, sobras, o que não está no inventário).
 	import { onMount } from 'svelte';
-	import { LABEL_SIZES, labelDots, labelSize, shortDate } from '$lib/labels/model.js';
+	import { labelDots, labelSize, shortDate } from '$lib/labels/model.js';
 	import { drawLabel } from '$lib/labels/render.js';
 	import { addDays, nowParts } from '$lib/dates.js';
 	import PrinterControls from '$lib/components/PrinterControls.svelte';
+	import LabelSizeFields from '$lib/components/LabelSizeFields.svelte';
 	import {
 		canPrint,
 		impressao,
@@ -12,8 +13,7 @@
 		labelPrefs,
 		printLabels,
 		progressPct,
-		resetImpressao,
-		saveLabelPrefs
+		resetImpressao
 	} from '$lib/labels/printing.svelte.js';
 
 	let { data } = $props();
@@ -28,7 +28,7 @@
 	let canvas = $state();
 
 	const content = $derived({ title: title.trim() || 'Etiqueta', lines: [line1.trim(), line2.trim()].filter(Boolean) });
-	const dots = $derived(labelDots(labelPrefs.size));
+	const dots = $derived(labelDots(labelPrefs.size, labelPrefs.margin));
 	const sizeInfo = $derived(labelSize(labelPrefs.size));
 	const copiesN = $derived(Math.min(20, Math.max(1, Math.floor(copies) || 1)));
 
@@ -99,20 +99,11 @@
 					<button type="button" class="chip" onclick={() => quick(q.text)}>{q.label}</button>
 				{/each}
 			</div>
-			<div class="grid-2">
-				<label class="field">
-					<span>Tamanho</span>
-					<select bind:value={labelPrefs.size} onchange={saveLabelPrefs}>
-						{#each LABEL_SIZES as s (s.value)}
-							<option value={s.value}>{s.label}</option>
-						{/each}
-					</select>
-				</label>
-				<label class="field">
-					<span>Cópias</span>
-					<input type="number" min="1" max="20" bind:value={copies} />
-				</label>
-			</div>
+			<LabelSizeFields />
+			<label class="field">
+				<span>Cópias</span>
+				<input type="number" min="1" max="20" bind:value={copies} />
+			</label>
 		</section>
 
 		<section class="card stack">

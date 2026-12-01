@@ -3,9 +3,10 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { LOCATIONS, fmtNum, labelOf } from '$lib/constants.js';
-	import { LABEL_SIZES, itemQrUrl, labelContent, labelDots } from '$lib/labels/model.js';
+	import { itemQrUrl, labelContent, labelDots } from '$lib/labels/model.js';
 	import { drawLabel } from '$lib/labels/render.js';
 	import PrinterControls from './PrinterControls.svelte';
+	import LabelSizeFields from './LabelSizeFields.svelte';
 	import {
 		canPrint,
 		impressao,
@@ -57,10 +58,10 @@
 	/**
 	 * Desenha a pré-visualização no canvas (e volta a desenhar quando muda).
 	 * @param {HTMLCanvasElement} node
-	 * @param {{ content: import('$lib/labels/model.js').LabelContent, size: string }} p
+	 * @param {{ content: import('$lib/labels/model.js').LabelContent, size: string, margin: number }} p
 	 */
 	function preview(node, p) {
-		const draw = (/** @type {typeof p} */ q) => drawLabel(node, q.content, labelDots(q.size));
+		const draw = (/** @type {typeof p} */ q) => drawLabel(node, q.content, labelDots(q.size, q.margin));
 		draw(p);
 		return { update: draw };
 	}
@@ -79,7 +80,7 @@
 		<ul class="groups">
 			{#each groups as g (g.key)}
 				<li>
-					<canvas class="thumb" use:preview={{ content: contentOf(g), size: labelPrefs.size }} aria-hidden="true"></canvas>
+					<canvas class="thumb" use:preview={{ content: contentOf(g), size: labelPrefs.size, margin: labelPrefs.margin }} aria-hidden="true"></canvas>
 					<span class="grow">
 						<strong>{g.label ?? labelOf(LOCATIONS, g.item.location)}</strong>
 						<span class="muted small">
@@ -95,14 +96,7 @@
 			{/each}
 		</ul>
 
-		<label class="field">
-			<span>Tamanho da etiqueta</span>
-			<select bind:value={labelPrefs.size} onchange={saveLabelPrefs}>
-				{#each LABEL_SIZES as s (s.value)}
-					<option value={s.value}>{s.label}</option>
-				{/each}
-			</select>
-		</label>
+		<LabelSizeFields />
 
 		<label class="toggle">
 			<input type="checkbox" bind:checked={labelPrefs.showQr} onchange={saveLabelPrefs} />

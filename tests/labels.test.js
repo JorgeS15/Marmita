@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { itemQrUrl, labelContent, labelDots, labelSize, shortDate } from '$lib/labels/model.js';
-import { ellipsize, layoutLabel, layoutQr, toMono } from '$lib/labels/render.js';
+import { ellipsize, layoutLabel, layoutQr, textArea, toMono } from '$lib/labels/render.js';
 
 /** Medida falsa: cada carácter ocupa 0,6 × o tamanho (1,1 × em negrito). */
 const measure = (/** @type {string} */ t, /** @type {number} */ size, /** @type {boolean} */ bold) =>
@@ -31,10 +31,14 @@ describe('conteúdo das etiquetas', () => {
 		expect(shortDate('2026-01-05')).toBe('05/01/26');
 		expect(shortDate('2026-02-30')).toBe('');
 		expect(shortDate(null)).toBe('');
-		expect(labelDots('40x12')).toEqual({ width: 320, height: 96 });
+		expect(labelDots('40x12', 0)).toEqual({ width: 320, height: 96, marginX: 0 });
 		// Rolos de 15 mm: a cabeça só imprime 12 mm (96 pontos).
-		expect(labelDots('30x15')).toEqual({ width: 240, height: 96 });
+		expect(labelDots('30x15', 0)).toEqual({ width: 240, height: 96, marginX: 0 });
 		expect(labelSize('xpto').value).toBe('40x12');
+		// margem nas pontas (4 mm por omissão), nunca mais de 1/4 do comprimento
+		expect(labelDots('40x12').marginX).toBe(32);
+		expect(labelDots('40x12', 2).marginX).toBe(16);
+		expect(labelDots('30x12', 20).marginX).toBe(60);
 	});
 });
 
@@ -95,6 +99,29 @@ describe('código QR na etiqueta', () => {
 		for (const r of layoutLabel(content, dots, measure)) {
 			expect(measure(r.text, r.size, r.bold)).toBeLessThanOrEqual(dots.width - dots.height - 8);
 		}
+	});
+});
+
+describe('margem nas pontas', () => {
+	test('o texto fica entre as margens, encolhendo se for preciso', () => {
+		const dots = { width: 320, height: 96, marginX: 32 };
+		const content = { title: 'Salada Couscous', lines: ['Feito 01/12/26 · 1 dose'] };
+		const area = textArea(content, dots);
+		expect(area).toEqual({ left: 32, width: 256, center: 160 });
+		const wide = layoutLabel(content, { width: 320, height: 96, marginX: 4 }, measure);
+		const narrow = layoutLabel(content, dots, measure);
+		expect(narrow[0].size).toBeLessThan(wide[0].size);
+		for (const r of narrow) expect(measure(r.text, r.size, r.bold)).toBeLessThanOrEqual(256);
+	});
+
+	test('com QR, o quadrado começa depois da margem e o texto depois do QR', () => {
+		const dots = { width: 320, height: 96, marginX: 32 };
+		const content = { title: 'Sopa', lines: [], qr: 'https://m.pt/i/1' };
+		const qr = layoutQr(content.qr, dots);
+		expect(qr.x).toBe(32);
+		const area = textArea(content, dots);
+		expect(area.left).toBe(32 + qr.side + 6);
+		expect(area.left + area.width).toBe(320 - 32);
 	});
 });
 

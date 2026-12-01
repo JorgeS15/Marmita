@@ -2,9 +2,10 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { LOCATIONS, fmtNum, labelOf } from '$lib/constants.js';
-	import { LABEL_SIZES, itemQrUrl, labelContent, labelDots, labelSize } from '$lib/labels/model.js';
+	import { itemQrUrl, labelContent, labelDots, labelSize } from '$lib/labels/model.js';
 	import { drawLabel } from '$lib/labels/render.js';
 	import PrinterControls from '$lib/components/PrinterControls.svelte';
+	import LabelSizeFields from '$lib/components/LabelSizeFields.svelte';
 	import {
 		canPrint,
 		impressao,
@@ -40,7 +41,7 @@
 		}),
 		title: title.trim() || item.name
 	});
-	const dots = $derived(labelDots(labelPrefs.size));
+	const dots = $derived(labelDots(labelPrefs.size, labelPrefs.margin));
 	const sizeInfo = $derived(labelSize(labelPrefs.size));
 	// Até 50 (folha de papel); para a etiquetadora o envio é dividido em pedidos de 20.
 	const copiesN = $derived(Math.min(50, Math.max(1, Math.floor(copies) || 1)));
@@ -94,6 +95,8 @@
 		<section class="card stack">
 			<div class="preview" style="aspect-ratio: {sizeInfo.lengthMm} / {sizeInfo.widthMm}">
 				<canvas bind:this={canvas} aria-label="Pré-visualização da etiqueta"></canvas>
+				<!-- Zona segura: o texto fica entre estas marcas (a posição no rolo varia uns mm). -->
+				<span class="safe" style="left:{(dots.marginX / dots.width) * 100}%;right:{(dots.marginX / dots.width) * 100}%" aria-hidden="true"></span>
 			</div>
 			<p class="muted small" style="margin:0">
 				{sizeInfo.label} · {dots.width} × {dots.height} pontos, a preto e branco como sai na etiquetadora.
@@ -124,14 +127,7 @@
 				<span>Nome</span>
 				<input type="text" maxlength="60" bind:value={title} oninput={() => (titleTouched = true)} />
 			</label>
-			<label class="field">
-				<span>Tamanho da etiqueta</span>
-				<select bind:value={labelPrefs.size} onchange={saveLabelPrefs}>
-					{#each LABEL_SIZES as s (s.value)}
-						<option value={s.value}>{s.label}</option>
-					{/each}
-				</select>
-			</label>
+			<LabelSizeFields />
 			<label class="toggle">
 				<input type="checkbox" bind:checked={labelPrefs.showStored} onchange={saveLabelPrefs} />
 				<span>
@@ -209,6 +205,19 @@
 		align-items: center;
 		justify-content: center;
 		overflow: hidden;
+	}
+
+	.preview {
+		position: relative;
+	}
+
+	.safe {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		border-left: 1px dashed rgb(194 65 12 / 0.6);
+		border-right: 1px dashed rgb(194 65 12 / 0.6);
+		pointer-events: none;
 	}
 
 	.preview canvas {
