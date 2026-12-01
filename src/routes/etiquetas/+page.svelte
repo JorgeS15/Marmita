@@ -76,9 +76,11 @@
 			<div class="preview" style="aspect-ratio: {sizeInfo.lengthMm} / {sizeInfo.widthMm}">
 				<canvas bind:this={canvas} aria-label="Pré-visualização da etiqueta"></canvas>
 			</div>
-			<p class="muted small" style="margin:0">
-				Para frascos e sacos abertos, sobras ou o que não está no inventário.
-			</p>
+			{#if labelPrefs.hints}
+				<p class="muted small" style="margin:0">
+					Para frascos e sacos abertos, sobras ou o que não está no inventário.
+				</p>
+			{/if}
 		</section>
 
 		<section class="card stack">

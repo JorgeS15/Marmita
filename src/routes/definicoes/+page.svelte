@@ -2,11 +2,16 @@
 	import { enhance } from '$app/forms';
 	import { PERSON_COLORS } from '$lib/constants.js';
 	import PushSettings from '$lib/components/PushSettings.svelte';
+	import { onMount } from 'svelte';
+	import { initLabelPrefs, labelPrefs, saveLabelPrefs } from '$lib/labels/printing.svelte.js';
 
 	let { data, form } = $props();
 
 	/** @param {string} section */
 	const msg = (section) => (form?.section === section ? form : null);
+
+	// Preferências das etiquetas deste dispositivo (explicações visíveis ou não).
+	onMount(initLabelPrefs);
 
 	/** Mantém os valores após erro, limpa após sucesso. */
 	const submit = () => async ({ update, result }) => {
@@ -119,6 +124,16 @@
 					{/if}
 				{/await}
 			{/if}
+			<label class="toggle">
+				<input type="checkbox" bind:checked={labelPrefs.hints} onchange={saveLabelPrefs} />
+				<span>
+					<strong>Mostrar explicações nas etiquetas</strong>
+					<span class="muted small">
+						Textos de ajuda nas páginas das etiquetas (como ligar, o aviso do Brave, PNG e papel). Os erros aparecem
+						sempre. Só neste dispositivo.
+					</span>
+				</span>
+			</label>
 		</section>
 
 		<PushSettings
