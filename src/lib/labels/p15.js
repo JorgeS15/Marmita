@@ -18,6 +18,17 @@ const RX = '0000ff01-0000-1000-8000-00805f9b34fb'; // notificações impressora 
 const TX = '0000ff02-0000-1000-8000-00805f9b34fb'; // escrita app → impressora
 const CX = '0000ff03-0000-1000-8000-00805f9b34fb'; // créditos e MTU
 
+/** Perfil alternativo (UART transparente da Microchip) usado por alguns modelos. */
+const ALT_SERVICE = '49535343-fe7d-4ae5-8fa9-9fafd205e455';
+const ALT_RX = '49535343-1e4d-4bd9-ba61-23c647249616';
+const ALT_TX = '49535343-8841-43f4-a8d4-ecbe34729bb3';
+
+/** Marca a fase em que um erro aconteceu (para o log). @param {unknown} err @param {string} phase */
+function tagPhase(err, phase) {
+	if (err && typeof err === 'object') /** @type {any} */ (err).phase ??= phase;
+	return err;
+}
+
 /** Nomes com que a P15 e os modelos compatíveis se anunciam. */
 export const NAME_PREFIXES = ['P15', 'P12', 'P11', 'P7', 'LP15', 'iSPACE_LP15', 'P1s', 'S15', 'S12', 'M1', 'LPC74', 'OUT_LPC'];
 
@@ -144,6 +155,8 @@ export class P15Printer {
 	lastCredit = 0;
 	packetSize = PACKET_SIZE;
 	usesCredits = false;
+	/** Serviço GATT em uso (para o log). */
+	serviceUuid = SERVICE;
 	printing = false;
 	/** @type {((r: NonNullable<ReturnType<typeof parseResponse>>) => void) | null} */
 	waiter = null;
@@ -161,12 +174,22 @@ export class P15Printer {
 	/** Abre o seletor de dispositivos do browser (tem de vir de um toque/clique). */
 	static async request() {
 		const nav = /** @type {any} */ (navigator);
-		const device = await nav.bluetooth.requestDevice({
-			filters: NAME_PREFIXES.map((namePrefix) => ({ namePrefix })),
-			optionalServices: [SERVICE]
-		});
+		let device;
+		try {
+			device = await nav.bluetooth.requestDevice({
+				filters: NAME_PREFIXES.map((namePrefix) => ({ namePrefix })),
+				optionalServices: [SERVICE, ALT_SERVICE]
+			});
+		} catch (err) {
+			throw tagPhase(err, 'escolher');
+		}
 		const printer = new P15Printer(device);
-		await printer.connect();
+		try {
+			await printer.connect();
+		} catch (err) {
+			printer.disconnect();
+			throw tagPhase(err, 'ligar');
+		}
 		return printer;
 	}
 
@@ -180,8 +203,21 @@ export class P15Printer {
 
 	async connect() {
 		const server = await this.device.gatt.connect();
-		const service = await server.getPrimaryService(SERVICE);
-		this.tx = await service.getCharacteristic(TX);
+		// Perfil principal (FF00) e, se não existir, o alternativo (sem créditos).
+		let service;
+		let alt = false;
+		try {
+			service = await server.getPrimaryService(SERVICE);
+		} catch (err) {
+			try {
+				service = await server.getPrimaryService(ALT_SERVICE);
+				alt = true;
+			} catch {
+				throw err;
+			}
+		}
+		this.serviceUuid = alt ? ALT_SERVICE : SERVICE;
+		this.tx = await service.getCharacteristic(alt ? ALT_TX : TX);
 		/** @param {any} ch */
 		const listen = async (ch) => {
 			ch.addEventListener('characteristicvaluechanged', (/** @type {any} */ e) => {
@@ -190,8 +226,9 @@ export class P15Printer {
 			});
 			await ch.startNotifications();
 		};
-		await listen(await service.getCharacteristic(RX));
+		await listen(await service.getCharacteristic(alt ? ALT_RX : RX));
 		try {
+			if (alt) throw new Error('sem CX');
 			await listen(await service.getCharacteristic(CX));
 			this.usesCredits = true;
 		} catch {

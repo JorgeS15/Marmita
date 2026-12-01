@@ -3,6 +3,18 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.14.1] - 2026-12-01
+
+### Fixed
+- Etiquetadora por Bluetooth: "Ligar à etiquetadora" ficava sem resposta quando o browser recusava o Bluetooth (ex.: Bluetooth desligado, ou Web Bluetooth desativado, como acontece no **Brave** por omissão). O erro era confundido com "fechou a lista sem escolher". Agora aparece a mensagem com o motivo. No Brave, a página avisa logo e explica como ativar (`brave://flags` → "Web Bluetooth").
+- Antes de abrir a lista, verifica se o Bluetooth está disponível no dispositivo.
+- Se a etiquetadora não tiver o serviço habitual (FF00), tenta o perfil alternativo usado por alguns modelos Marklife.
+
+### Added
+- **Registos no log do servidor** (`docker logs`), com o prefixo `[etiquetas]`:
+  - por Bluetooth (o browser envia-os para o servidor): tentativa de ligação (com o browser), ligação feita, erros (com a fase: escolher ou ligar), impressões e falhas;
+  - pelo Home Assistant: cada impressão, com o tempo que demorou ou o erro.
+
 ## [1.14.0] - 2026-11-24
 
 ### Added

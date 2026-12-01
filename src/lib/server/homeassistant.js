@@ -178,7 +178,16 @@ export function printBody(deviceId, label) {
 export async function printViaHa(label) {
 	const printer = getHaPrinter();
 	if (!printer) throw new HomeAssistantError('Escolhe a etiquetadora do Home Assistant em Definições.');
-	await call('/api/services/marklife/print', { body: printBody(printer.id, label), timeoutMs: PRINT_TIMEOUT_MS });
+	const what = `${label.copies} cópia(s) ${label.width}×${label.height} densidade ${label.density}${label.flip ? ' rodada' : ''}`;
+	const t0 = Date.now();
+	console.log(`[etiquetas] HA: a imprimir em "${printer.name}" — ${what}`);
+	try {
+		await call('/api/services/marklife/print', { body: printBody(printer.id, label), timeoutMs: PRINT_TIMEOUT_MS });
+	} catch (err) {
+		console.error(`[etiquetas] HA: falhou ao fim de ${Date.now() - t0} ms — ${/** @type {Error} */ (err).message}`);
+		throw err;
+	}
+	console.log(`[etiquetas] HA: impresso em ${Date.now() - t0} ms`);
 }
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
