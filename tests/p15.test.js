@@ -103,7 +103,11 @@ function fakeDevice(opts = {}) {
 		return {
 			getPrimaryService: async () => ({
 				getCharacteristic: async (/** @type {string} */ uuid) =>
-					uuid.startsWith('0000ff01') ? chars.rx : uuid.startsWith('0000ff02') ? chars.tx : chars.cx
+					uuid.startsWith('0000ff01') || uuid.startsWith('49535343-1e4d')
+						? chars.rx
+						: uuid.startsWith('0000ff02') || uuid.startsWith('49535343-8841')
+							? chars.tx
+							: chars.cx
 			})
 		};
 	};
@@ -179,3 +183,28 @@ describe('envio pela P15 (impressora simulada)', () => {
 		expect(p.connected).toBe(true);
 	});
 });
+
+describe('perfil Bluetooth alternativo', () => {
+	test('sem o serviço FF00, usa o UART da Microchip (sem créditos)', async () => {
+		const { device, written } = fakeDevice();
+		const connect = device.gatt.connect;
+		device.gatt.connect = async () => {
+			const server = await connect();
+			const get = server.getPrimaryService;
+			return {
+				getPrimaryService: async (/** @type {string} */ uuid) => {
+					if (uuid.startsWith('0000ff00')) throw Object.assign(new Error('No Services matching UUID'), { name: 'NotFoundError' });
+					return get(uuid);
+				}
+			};
+		};
+		const p = new P15Printer(device);
+		await p.connect();
+		expect(p.serviceUuid).toBe('49535343-fe7d-4ae5-8fa9-9fafd205e455');
+		expect(p.usesCredits).toBe(false);
+		const raster = rasterFromRGBA(rgba(16, 8, []), 16, 8);
+		await p.print(raster);
+		expect(written.length).toBeGreaterThan(0);
+	});
+});
+

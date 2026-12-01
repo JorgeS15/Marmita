@@ -8,6 +8,12 @@
 	let { ha, haConfigured = false } = $props();
 
 	const useHa = $derived(usesHa(ha));
+
+	/** O Brave tem o Web Bluetooth desligado por omissão: avisa antes de tentar. */
+	let brave = $state(false);
+	$effect(() => {
+		/** @type {any} */ (navigator).brave?.isBrave?.().then((/** @type {boolean} */ b) => (brave = !!b)).catch(() => {});
+	});
 	const ready = $derived(useHa || (labelPrefs.bluetooth && !!etiquetadora.name));
 
 	/** Bateria e estado da etiquetadora no HA (pedido ao abrir). */
@@ -72,6 +78,12 @@
 		Liga a etiquetadora Marklife P15 (ou compatível) e fecha a app da Marklife: só aceita uma ligação de cada vez. A
 		ligação mantém-se enquanto a app estiver aberta.
 	</p>
+	{#if brave && !etiquetadora.error}
+		<p class="alert warn small" style="margin:0">
+			Estás no Brave, que traz o Bluetooth para sites desligado. Se nada acontecer, abre <code>brave://flags</code>,
+			procura "Web Bluetooth", ativa e reinicia o Brave (ou usa o Chrome{ha ? ', ou escolhe "Home Assistant" acima' : ''}).
+		</p>
+	{/if}
 	<button type="button" class="btn primary block" onclick={ligar} disabled={etiquetadora.connecting}>
 		{etiquetadora.connecting ? 'A ligar…' : 'Ligar à etiquetadora'}
 	</button>

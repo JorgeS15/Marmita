@@ -93,6 +93,8 @@ A proteção CSRF aceita pedidos cuja origem coincide com o host do pedido (`Hos
 
 A etiqueta é desenhada no browser e enviada ao HA como imagem, por isso sai igual à pré-visualização e à impressão por Bluetooth direto.
 
+Para perceber um problema com a etiquetadora, vê o log do container (`docker logs marmita`): as linhas `[etiquetas]` mostram as ligações por Bluetooth (com o browser e o erro, se houver) e as impressões, tanto por Bluetooth como pelo HA. No **Brave**, o Bluetooth para sites vem desligado: ativa-o em `brave://flags` ("Web Bluetooth") ou usa o Chrome.
+
 ### Definições da casa
 
 Em **Definições → Refeições da casa**, para todas as pessoas e dispositivos:

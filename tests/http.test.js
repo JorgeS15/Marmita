@@ -242,6 +242,21 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 		expect((await action(`/inventario/${fridge}?/move`, { units: '9', location: 'congelador' })).type).toBe('failure');
 	});
 
+	test('eventos da etiquetadora vão para o log do servidor', async () => {
+		const ok = await fetch(B + '/etiquetas/log', {
+			method: 'POST',
+			headers: { cookie, origin: B, 'content-type': 'application/json' },
+			body: JSON.stringify({ event: 'bt-erro', detail: 'NotFoundError: teste' })
+		});
+		expect(ok.status).toBe(204);
+		const bad = await fetch(B + '/etiquetas/log', {
+			method: 'POST',
+			headers: { cookie, origin: B, 'content-type': 'application/json' },
+			body: JSON.stringify({ event: 'qualquer-coisa' })
+		});
+		expect(bad.status).toBe(400);
+	});
+
 		test('semana à segunda-feira (definição da casa)', async () => {
 		await req('/definicoes?/house', { week_monday: '1', morning_snack: '1', confirmations: '1' });
 		expect(q(`SELECT value FROM settings WHERE key = 'week_monday'`)[0].value).toBe('1');
