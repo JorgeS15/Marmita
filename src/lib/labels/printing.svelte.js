@@ -2,7 +2,7 @@
 // dispositivo (tamanho, densidade, Home Assistant ou Bluetooth…) e envio de
 // uma ou várias etiquetas diferentes para a etiquetadora.
 
-import { DEFAULT_LABEL_SIZE, LABEL_SIZES, labelDots } from './model.js';
+import { DEFAULT_LABEL_MARGIN, DEFAULT_LABEL_SIZE, LABEL_MARGINS, LABEL_SIZES, labelDots } from './model.js';
 import { drawLabel } from './render.js';
 import { DENSITIES, bluetoothSupported, rasterFromRGBA } from './p15.js';
 import { etiquetadora, imprimir, lerBateria } from './bluetooth.svelte.js';
@@ -12,6 +12,8 @@ const PREFS_KEY = 'marmita:etiqueta';
 /** Preferências deste dispositivo (guardadas no browser). */
 export const labelPrefs = $state({
 	size: /** @type {string} */ (DEFAULT_LABEL_SIZE),
+	/** Margem nas pontas, em mm. */
+	margin: /** @type {number} */ (DEFAULT_LABEL_MARGIN),
 	showStored: true,
 	showBestBefore: true,
 	showDoses: true,
@@ -39,6 +41,7 @@ export function initLabelPrefs() {
 			if (typeof saved[k] === 'boolean') labelPrefs[k] = saved[k];
 		}
 		if (DENSITIES.some((d) => d.value === saved.density)) labelPrefs.density = saved.density;
+		if (LABEL_MARGINS.some((m) => m.value === saved.margin)) labelPrefs.margin = saved.margin;
 		if (saved.method === 'ha' || saved.method === 'bluetooth') labelPrefs.method = saved.method;
 	} catch {
 		// Sem armazenamento local: ficam os valores por omissão.
@@ -84,9 +87,14 @@ export function progressPct() {
  * @typedef {{ content: import('./model.js').LabelContent, copies: number }} LabelJob
  */
 
+/** Medidas da etiqueta com o tamanho e a margem escolhidos. */
+export function currentDots() {
+	return labelDots(labelPrefs.size, labelPrefs.margin);
+}
+
 /** Desenha a etiqueta num canvas novo, ao tamanho escolhido. @param {import('./model.js').LabelContent} content */
 export function renderCanvas(content) {
-	return drawLabel(document.createElement('canvas'), content, labelDots(labelPrefs.size));
+	return drawLabel(document.createElement('canvas'), content, currentDots());
 }
 
 /** @param {HTMLCanvasElement} canvas @param {number} copies */

@@ -31,12 +31,29 @@ export function labelSize(value) {
 }
 
 /**
- * Tamanho do desenho em pontos: comprimento × largura imprimível.
- * @param {string | null | undefined} value
+ * Margem nas pontas da etiqueta (mm). A posição ao longo do rolo varia uns
+ * milímetros de etiqueta para etiqueta, por isso o texto não pode ir até à borda.
  */
-export function labelDots(value) {
+export const LABEL_MARGINS = /** @type {const} */ ([
+	{ value: 2, label: 'Pequena (2 mm)' },
+	{ value: 4, label: 'Média (4 mm)' },
+	{ value: 6, label: 'Grande (6 mm)' }
+]);
+
+export const DEFAULT_LABEL_MARGIN = 4;
+
+/**
+ * Tamanho do desenho em pontos: comprimento × largura imprimível, e a margem
+ * em cada ponta (`marginX`, em pontos).
+ * @param {string | null | undefined} value
+ * @param {number} [marginMm]
+ */
+export function labelDots(value, marginMm = DEFAULT_LABEL_MARGIN) {
 	const s = labelSize(value);
-	return { width: s.lengthMm * DOTS_PER_MM, height: Math.min(s.widthMm * DOTS_PER_MM, HEAD_DOTS) };
+	const width = s.lengthMm * DOTS_PER_MM;
+	// Nunca mais de um quarto do comprimento de cada lado.
+	const marginX = Math.round(Math.min(Math.max(marginMm, 0) * DOTS_PER_MM, width / 4));
+	return { width, height: Math.min(s.widthMm * DOTS_PER_MM, HEAD_DOTS), marginX };
 }
 
 /** "24/11/26" @param {string | null | undefined} iso */

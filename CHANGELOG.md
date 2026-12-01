@@ -3,6 +3,13 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.14.2] - 2026-12-01
+
+### Changed
+- Etiquetas: **margem nas pontas**, de 4 mm por omissão. A posição ao longo do rolo varia uns milímetros de etiqueta para etiqueta, e o texto, que ia quase até à borda, ficava cortado no início ou no fim. O texto (e o código QR) passa a ficar entre as margens, encolhendo se for preciso.
+  - Escolhe-se em "Margem nas pontas" (pequena 2 mm, média 4 mm, grande 6 mm), ao lado do tamanho da etiqueta. Fica guardada no dispositivo.
+  - A pré-visualização mostra a zona segura com duas linhas tracejadas.
+
 ## [1.14.1] - 2026-12-01
 
 ### Fixed
