@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Versão da app = versão do package.json da Marmita (ex.: 1.15.0 -> versionCode 11500).
+def appVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+def parts = appVersion.tokenize('.-')
+def appVersionCode = parts[0].toInteger() * 10000 + parts[1].toInteger() * 100 + parts[2].toInteger()
+
+// Assinatura de release: variáveis de ambiente (definidas pelo CI a partir dos secrets).
+def keystorePath = System.getenv('MARMITA_KEYSTORE')
+
+android {
+    namespace 'io.github.jorges15.marmita'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.jorges15.marmita'
+        minSdk 24
+        targetSdk 35
+        versionCode appVersionCode
+        versionName appVersion
+    }
+
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('MARMITA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('MARMITA_KEY_ALIAS')
+                keyPassword System.getenv('MARMITA_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystorePath) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

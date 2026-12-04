@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Marmita</string>
+    <string name="server_title">Servidor da Marmita</string>
+    <string name="server_intro">Endereço do servidor da Marmita, tal como o abres no browser.</string>
+    <string name="server_hint">https://marmita.exemplo.pt</string>
+    <string name="server_note">Para a app abrir em ecrã inteiro (sem a barra do Chrome), o servidor tem de usar HTTPS e ter ANDROID_CERT_SHA256 definido. Ver o README.</string>
+    <string name="server_save">Ligar</string>
+    <string name="server_save_anyway">Guardar mesmo assim</string>
+    <string name="server_checking">A verificar…</string>
+    <string name="server_invalid">Endereço inválido.</string>
+    <string name="server_unreachable">Não foi possível ligar a %1$s (%2$s). Confirma o endereço e a rede.</string>
+    <string name="server_not_marmita">%1$s respondeu, mas não parece ser uma Marmita (HTTP %2$d).</string>
+    <string name="shortcut_server_short">Mudar servidor</string>
+    <string name="shortcut_server_long">Mudar o servidor da Marmita</string>
+</resources>

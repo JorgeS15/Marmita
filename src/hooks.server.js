@@ -89,7 +89,8 @@ export async function handle({ event, resolve }) {
 	}
 
 	const path = event.url.pathname;
-	if (path === '/health') return resolve(event);
+	// Pedidos de máquinas, sem sessão nem conta criada: saúde e Digital Asset Links (app Android).
+	if (path === '/health' || path === '/.well-known/assetlinks.json') return resolve(event);
 
 	const hasUsers = userCount() > 0;
 

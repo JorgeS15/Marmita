@@ -80,6 +80,7 @@ No primeiro acesso aparece o ecrã **Setup** para criar a primeira conta. As out
 | `BACKUP_KEEP` | `14` | Número de cópias diárias da base de dados guardadas em `data/backups/` (`0` desliga). |
 | `VAPID_SUBJECT` | `ORIGIN` (ou `mailto:marmita@example.com`) | Opcional. Contacto enviado aos serviços de push (Google, Apple, Mozilla). |
 | `HA_URL` | — | Opcional. Endereço do Home Assistant visto pelo servidor do Marmita (ex.: `http://homeassistant.local:8123`), para imprimir etiquetas através do HA. |
+| `ANDROID_CERT_SHA256` | — | Opcional. Impressão digital SHA-256 do certificado da [app Android](#app-android) (várias separadas por vírgulas). Com ela, a app abre em ecrã inteiro, sem a barra do Chrome. |
 | `HA_TOKEN` | — | Opcional. Token de acesso de longa duração do HA (Perfil → Segurança). Fica só no servidor: não vai para o browser, para as cópias de segurança nem para o export. |
 
 A proteção CSRF aceita pedidos cuja origem coincide com o host do pedido (`Host` ou `X-Forwarded-Host`), com o `ORIGIN` ou com o `ALLOWED_ORIGINS`. Pedidos de outros sites são rejeitados com 403. Por isso a mesma instalação funciona em `https://marmita.exemplo.pt`, `http://localhost:4004` e `http://192.168.1.x:4004`.
@@ -138,6 +139,28 @@ Para que o limite de tentativas de login conte o IP real atrás do proxy, define
 
 - **Android (Chrome)**: abrir o endereço e escolher **Instalar app** no menu.
 - **iOS (Safari)**: Partilhar → **Adicionar ao ecrã principal**.
+- **Android (app)**: ver [App Android](#app-android).
+
+### App Android
+
+Há também uma app Android (`android/`), para instalar por APK. É uma **Trusted Web Activity**: abre o teu servidor no motor do Chrome, em ecrã inteiro e com ícone próprio. Usa os mesmos dados que o browser, e a impressão por Bluetooth e as notificações push funcionam como no Chrome. Por agora, não acrescenta nada de offline.
+
+- **Servidor configurável**: na primeira vez, a app pede o endereço (ex.: `https://marmita.exemplo.pt` ou `http://192.168.1.10:4004`) e testa-o com `/health`. Para mudar o endereço depois:
+  - carrega sem soltar no ícone → **Mudar servidor**;
+  - ou, dentro da app, **Definições → App Android → Mudar servidor**.
+- **Ecrã inteiro**: o Chrome só esconde a barra de endereço se o servidor usar **HTTPS** e confirmar que confia na app. Para isso, define `ANDROID_CERT_SHA256` com a impressão digital do certificado que assinou o APK. O servidor publica-a em `/.well-known/assetlinks.json` (rota pública). Sem isso, ou em `http://`, a app funciona na mesma, mas abre num separador do Chrome com a barra do endereço visível.
+- **Obter o APK**: o workflow `Android` (GitHub Actions) constrói-o em cada alteração de `android/` e em cada tag `v*`. Fica nos artefactos do run e, nas tags, na Release. A impressão digital SHA-256 aparece no resumo do run.
+
+Assinatura (uma vez): sem chave própria, o CI produz um APK de debug, com uma assinatura diferente em cada build. Para uma assinatura estável, que é o que permite o ecrã inteiro e as atualizações por cima, cria uma chave e guarda-a nos secrets do repositório:
+
+```sh
+keytool -genkeypair -v -keystore marmita.jks -alias marmita -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 marmita.jks   # → secret ANDROID_KEYSTORE_BASE64
+```
+
+Os secrets são `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (ex.: `marmita`) e `ANDROID_KEY_PASSWORD`. Guarda o `marmita.jks` num sítio seguro: sem ele não é possível atualizar a app instalada.
+
+Para compilar localmente, usa o Android Studio (abrir `android/`) ou `gradle assembleDebug` dentro de `android/`, com o Android SDK instalado.
 
 ### Notificações
 
@@ -247,6 +270,7 @@ src/
 │     ├─ settings.js        # definições da casa
 │     ├─ notifications.js   # notificações e agendamento (a cada minuto)
 │     ├─ webpush.js         # Web Push sem dependências (RFC 8291 + VAPID)
+│     ├─ android.js         # assetlinks.json da app Android
 │     ├─ homeassistant.js   # etiquetas pelo Home Assistant (marklife.print)
 │     └─ backup.js          # cópias diárias (VACUUM INTO)
 └─ routes/
@@ -257,7 +281,9 @@ src/
    ├─ ideias/               # bloco de notas (lista, nova, [id])
    ├─ definicoes/           # perfil, refeições da casa, notificações, palavra-passe, pessoas, dados
    ├─ login/ setup/ logout/
+   ├─ .well-known/assetlinks.json  # Digital Asset Links da app Android (ANDROID_CERT_SHA256)
    └─ health/               # GET → "ok" (healthcheck do Docker)
+android/                    # app Android (Trusted Web Activity, servidor configurável)
 ```
 
 Para adicionar uma migração, cria o ficheiro seguinte em `src/lib/server/migrations/` (ex.: `010_descricao.sql`). É aplicada no arranque seguinte, dentro de uma transação.
