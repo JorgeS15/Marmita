@@ -1,0 +1,108 @@
+name: Android
+
+# Constrói a app Android (Trusted Web Activity) em android/.
+# - Com os secrets ANDROID_KEYSTORE_* definidos (ver README, "App Android"): APK de release
+#   assinado, com a impressão digital SHA-256 no resumo do job (para ANDROID_CERT_SHA256).
+# - Sem os secrets (ou em PRs): APK de debug, instalável, mas com uma assinatura diferente
+#   em cada build (não serve para o ecrã inteiro).
+# Em cada tag v*, o APK é anexado à Release do GitHub.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'android/**'
+      - 'package.json'
+      - '.github/workflows/android.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Keystore de release
+        id: keystore
+        if: env.HAS_KEYSTORE == 'true' && github.event_name != 'pull_request'
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/marmita.jks"
+          echo "path=$RUNNER_TEMP/marmita.jks" >> "$GITHUB_OUTPUT"
+
+      - name: Build (release assinado)
+        if: steps.keystore.outcome == 'success'
+        working-directory: android
+        env:
+          MARMITA_KEYSTORE: ${{ steps.keystore.outputs.path }}
+          MARMITA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MARMITA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          MARMITA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/marmita.apk"
+
+      - name: Build (debug)
+        if: steps.keystore.outcome != 'success'
+        working-directory: android
+        run: |
+          gradle --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/marmita.apk"
+
+      - name: Nome do APK e impressão digital
+        id: info
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          KIND=${{ steps.keystore.outcome == 'success' && 'release' || 'debug' }}
+          NAME="marmita-$VERSION-$KIND.apk"
+          mv "$RUNNER_TEMP/marmita.apk" "$RUNNER_TEMP/$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          SHA=$("$APKSIGNER" verify --print-certs "$RUNNER_TEMP/$NAME" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          SHA=$(echo "$SHA" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          {
+            echo "### $NAME"
+            echo
+            echo "Impressão digital SHA-256 do certificado (para \`ANDROID_CERT_SHA256\`):"
+            echo
+            echo '```'
+            echo "$SHA"
+            echo '```'
+            if [ "$KIND" = debug ]; then
+              echo
+              echo "> APK de debug: a assinatura muda em cada build. Para o ecrã inteiro, define os secrets ANDROID_KEYSTORE_* (ver README)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.info.outputs.name }}
+          path: ${{ runner.temp }}/${{ steps.info.outputs.name }}
+          if-no-files-found: error
+
+      - name: Anexar à Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ runner.temp }}/${{ steps.info.outputs.name }}

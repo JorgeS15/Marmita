@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Carregar sem soltar no ícone da app → "Mudar servidor". -->
+    <shortcut
+        android:shortcutId="servidor"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_server_short"
+        android:shortcutLongLabel="@string/shortcut_server_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.jorges15.marmita"
+            android:targetClass="io.github.jorges15.marmita.ServerActivity" />
+    </shortcut>
+</shortcuts>

@@ -52,7 +52,15 @@ const q = (/** @type {string} */ sql, /** @type {any[]} */ ...a) => {
 describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 	beforeAll(async () => {
 		server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', BUILD], {
-			env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ORIGIN: B, BACKUP_KEEP: '0', TZ: 'Europe/Lisbon' },
+			env: {
+				...process.env,
+				PORT: String(PORT),
+				DATA_DIR: DATA,
+				ORIGIN: B,
+				BACKUP_KEEP: '0',
+				TZ: 'Europe/Lisbon',
+				ANDROID_CERT_SHA256: 'ab'.repeat(32)
+			},
 			stdio: 'ignore'
 		});
 		for (let i = 0; i < 100; i++) {
@@ -74,6 +82,15 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 		expect((await req('/')).headers.get('location')).toBe('/setup');
 		expect((await req('/inventario')).headers.get('location')).toBe('/setup');
 		expect((await req('/health')).status).toBe(200);
+	});
+
+	test('assetlinks.json é público (mesmo sem contas) e leva a impressão digital', async () => {
+		const res = await req('/.well-known/assetlinks.json');
+		expect(res.status).toBe(200);
+		expect(res.headers.get('content-type')).toContain('application/json');
+		const [link] = await res.json();
+		expect(link.target.package_name).toBe('io.github.jorges15.marmita');
+		expect(link.target.sha256_cert_fingerprints).toEqual([Array(32).fill('AB').join(':')]);
 	});
 
 	test('setup cria a primeira conta e entra', async () => {
