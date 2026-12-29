@@ -149,16 +149,17 @@ Há também uma app Android (`android/`), para instalar por APK. É uma **Truste
   - carrega sem soltar no ícone → **Mudar servidor**;
   - ou, dentro da app, **Definições → App Android → Mudar servidor**.
 - **Ecrã inteiro**: o Chrome só esconde a barra de endereço se o servidor usar **HTTPS** e confirmar que confia na app. Para isso, define `ANDROID_CERT_SHA256` com a impressão digital do certificado que assinou o APK. O servidor publica-a em `/.well-known/assetlinks.json` (rota pública). Sem isso, ou em `http://`, a app funciona na mesma, mas abre num separador do Chrome com a barra do endereço visível.
-- **Obter o APK**: o workflow `Android` (GitHub Actions) constrói-o em cada alteração de `android/` e em cada tag `v*`. Fica nos artefactos do run e, nas tags, na Release. A impressão digital SHA-256 aparece no resumo do run.
+- **Verificação**: o servidor deve devolver HTTP 200, o cabeçalho `X-Marmita-Health: 1` e o texto exato `ok` em `/health`, sem redirecionamentos. Em servidores antigos, confirma o endereço antes de escolher **Guardar mesmo assim**.
+- **Obter o APK**: o workflow `Android` guarda o APK nos artefactos e mostra a impressão digital SHA-256 no resumo. Nas tags `v*`, exige a assinatura de release. Se faltar a chave, o workflow falha sem publicar o APK. Nos PRs e na `main` sem chave, gera um APK de debug para testes.
 
 Assinatura (uma vez): sem chave própria, o CI produz um APK de debug, com uma assinatura diferente em cada build. Para uma assinatura estável, que é o que permite o ecrã inteiro e as atualizações por cima, cria uma chave e guarda-a nos secrets do repositório:
 
 ```sh
 keytool -genkeypair -v -keystore marmita.jks -alias marmita -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 marmita.jks   # → secret ANDROID_KEYSTORE_BASE64
+base64 -w0 marmita.jks   # → secret ANDROID_KEYSTORE
 ```
 
-Os secrets são `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (ex.: `marmita`) e `ANDROID_KEY_PASSWORD`. Guarda o `marmita.jks` num sítio seguro: sem ele não é possível atualizar a app instalada.
+Em **Settings → Secrets and variables → Actions**, cria `ANDROID_KEYSTORE` (ficheiro em Base64) e `ANDROID_KEYSTORE_PASSWORD`. O workflow também aceita o nome anterior `ANDROID_KEYSTORE_BASE64`. Só precisas de `ANDROID_KEY_ALIAS` se o alias for diferente de `marmita`, e de `ANDROID_KEY_PASSWORD` se a chave tiver uma palavra-passe diferente da do ficheiro. Guarda uma cópia segura do `marmita.jks` para assinar as atualizações.
 
 Para compilar localmente, usa o Android Studio (abrir `android/`) ou `gradle assembleDebug` dentro de `android/`, com o Android SDK instalado.
 

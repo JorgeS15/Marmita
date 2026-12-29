@@ -81,7 +81,13 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 	test('sem contas, tudo leva ao /setup', async () => {
 		expect((await req('/')).headers.get('location')).toBe('/setup');
 		expect((await req('/inventario')).headers.get('location')).toBe('/setup');
-		expect((await req('/health')).status).toBe(200);
+	});
+
+	test('/health identifica a Marmita antes do setup', async () => {
+		const res = await req('/health');
+		expect(res.status).toBe(200);
+		expect(res.headers.get('x-marmita-health')).toBe('1');
+		expect(await res.text()).toBe('ok');
 	});
 
 	test('assetlinks.json é público (mesmo sem contas) e leva a impressão digital', async () => {

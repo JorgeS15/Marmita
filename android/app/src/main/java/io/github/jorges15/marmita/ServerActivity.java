@@ -52,6 +52,7 @@ public class ServerActivity extends Activity {
     }
 
     private void submit() {
+        if (!save.isEnabled()) return;
         String url = ServerConfig.normalize(urlField.getText().toString());
         if (url == null) {
             showStatus(getString(R.string.server_invalid));
@@ -63,12 +64,14 @@ public class ServerActivity extends Activity {
             return;
         }
         save.setEnabled(false);
+        urlField.setEnabled(false);
         save.setText(R.string.server_checking);
         status.setVisibility(View.GONE);
         executor.execute(() -> {
             String error = check(url);
             main.post(() -> {
-                if (isFinishing()) return;
+                if (isFinishing() || isDestroyed()) return;
+                urlField.setEnabled(true);
                 save.setEnabled(true);
                 if (error == null) {
                     open(url);
@@ -88,9 +91,9 @@ public class ServerActivity extends Activity {
             conn = (HttpURLConnection) new URL(url + "/health").openConnection();
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
-            conn.setInstanceFollowRedirects(true);
+            conn.setInstanceFollowRedirects(false);
             int code = conn.getResponseCode();
-            if (code == 200) return null;
+            if (HealthCheck.matches(conn)) return null;
             return getString(R.string.server_not_marmita, url, code);
         } catch (Exception e) {
             String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
