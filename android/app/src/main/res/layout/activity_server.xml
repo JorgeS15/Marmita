@@ -63,5 +63,11 @@
             android:text="@string/server_note"
             android:textColor="@color/text_muted"
             android:textSize="13sp" />
+        <Button
+            android:id="@+id/check_updates"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/updates" />
     </LinearLayout>
 </ScrollView>

@@ -236,6 +236,7 @@
 					de casa ou um domínio novo), muda-o aqui. Também dá para carregar sem soltar no ícone da app.
 				</p>
 				<a class="btn" href="marmita://servidor">Mudar servidor</a>
+				<a class="btn" href="marmita://atualizacoes">Verificar atualizações da app</a>
 			</section>
 		{/if}
 

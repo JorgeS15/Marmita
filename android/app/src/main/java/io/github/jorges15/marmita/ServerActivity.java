@@ -37,6 +37,8 @@ public class ServerActivity extends Activity {
         urlField = findViewById(R.id.url);
         status = findViewById(R.id.status);
         save = findViewById(R.id.save);
+        findViewById(R.id.check_updates).setOnClickListener(v ->
+                startActivity(new Intent(this, UpdateActivity.class)));
 
         String current = ServerConfig.get(this);
         if (current != null) urlField.setText(current);

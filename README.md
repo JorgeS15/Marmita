@@ -153,6 +153,16 @@ Há também uma app Android (`android/`), para instalar por APK. É uma **Truste
 - **Verificação**: o servidor deve devolver HTTP 200, o cabeçalho `X-Marmita-Health: 1` e o texto exato `ok` em `/health`, sem redirecionamentos. Em servidores antigos, confirma o endereço antes de escolher **Guardar mesmo assim**.
 - **Obter o APK**: o workflow `Android` guarda o APK nos artefactos e mostra a impressão digital SHA-256 no resumo. Nas tags `v*`, exige a assinatura de release. Se faltar a chave, o workflow falha sem publicar o APK. Nos PRs e na `main` sem chave, gera um APK de debug para testes.
 
+#### Atualizar a app
+
+Instala o [APK oficial das Releases](https://github.com/JorgeS15/Marmita/releases/latest) para receber esta funcionalidade a partir da versão 1.16.0. Ao abrir pelo ícone, a app consulta a última versão estável no GitHub, no máximo uma vez por dia. Não envia o endereço do teu servidor. Se a consulta demorar mais de 2,5 segundos ou falhar, a Marmita abre normalmente.
+
+Para verificar manualmente ou desativar a consulta diária, carrega sem soltar no ícone → **Atualizações**. Também podes usar **Definições → App Android → Verificar atualizações da app** com o servidor 1.16.0 ou posterior.
+
+Escolhe **Descarregar e atualizar**. Se o Android pedir, autoriza a instalação a partir da Marmita e volta à app. A Marmita verifica o SHA-256 publicado pelo GitHub, a versão, o identificador e a assinatura antes de abrir o instalador. Confirma a instalação no Android. Uma compilação de debug ou assinada com outra chave não pode ser atualizada pelo APK oficial. O servidor Docker atualiza-se em separado.
+
+#### Compilar e assinar
+
 Assinatura (uma vez): sem chave própria, o CI produz um APK de debug, com uma assinatura diferente em cada build. Para uma assinatura estável, que é o que permite o ecrã inteiro e as atualizações por cima, cria uma chave e guarda-a nos secrets do repositório:
 
 ```sh

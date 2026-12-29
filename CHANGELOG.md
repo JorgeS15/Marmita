@@ -3,6 +3,12 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.16.0] - 2026-12-29
+
+### Added
+- Android procura versões estáveis no GitHub ao abrir a app, no máximo uma vez por dia. Podes desativar a consulta, verificar manualmente ou adiar a atualização.
+- O botão **Descarregar e atualizar** verifica a integridade, o pacote, a versão e a assinatura do APK antes de abrir o instalador do Android. Quem usa a versão 1.15.1 ou anterior deve instalar o APK 1.16.0 manualmente uma vez.
+
 ## [1.15.1] - 2026-12-29
 
 ### Changed

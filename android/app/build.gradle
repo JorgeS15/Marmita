@@ -48,6 +48,8 @@ android {
 }
 
 dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    testImplementation 'org.json:json:20231013'
     testImplementation 'junit:junit:4.13.2'
     implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
 }

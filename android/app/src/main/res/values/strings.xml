@@ -13,4 +13,24 @@
     <string name="server_not_marmita">%1$s respondeu, mas não parece ser uma Marmita (HTTP %2$d).</string>
     <string name="shortcut_server_short">Mudar servidor</string>
     <string name="shortcut_server_long">Mudar o servidor da Marmita</string>
+    <string name="updates">Atualizações</string>
+    <string name="installed">Marmita · Versão instalada %1$s</string>
+    <string name="checking">A procurar atualizações no GitHub…</string>
+    <string name="up_to_date">Já tens a versão estável mais recente.</string>
+    <string name="available">A versão %1$s está disponível. O Android vai pedir confirmação antes de instalar.</string>
+    <string name="update_now">Descarregar e atualizar</string>
+    <string name="permission_needed">Para atualizar, permite que a Marmita instale aplicações desta origem nas definições do Android. Podes retirar a permissão após a instalação.</string>
+    <string name="permission_button">Abrir permissões</string>
+    <string name="permission_granted">Permissão concedida. Podes agora descarregar a atualização.</string>
+    <string name="downloading">A descarregar e verificar o APK…</string>
+    <string name="installer_opened">Confirma a atualização no instalador do Android.</string>
+    <string name="install_again">Voltar a abrir o instalador</string>
+    <string name="check_again">Verificar novamente</string>
+    <string name="check_failed">Não foi possível consultar a versão no GitHub. Tenta novamente mais tarde.</string>
+    <string name="wrong_apk">O pacote, a versão ou a assinatura não corresponde à app instalada. Instalação bloqueada.</string>
+    <string name="download_failed">Não foi possível descarregar ou validar o APK. Tenta novamente.</string>
+    <string name="install_failed">Não foi possível abrir o instalador. Consulta as versões no GitHub.</string>
+    <string name="daily_check">Verificar uma vez por dia ao abrir a app</string>
+    <string name="release_link">Ver versões no GitHub</string>
+    <string name="continue_app">Continuar sem atualizar</string>
 </resources>

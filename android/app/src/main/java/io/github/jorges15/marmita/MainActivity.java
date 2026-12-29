@@ -13,8 +13,14 @@ public class MainActivity extends LauncherActivity {
 
     @Override
     protected boolean shouldLaunchImmediately() {
-        if (ServerConfig.get(this) != null) return true;
-        startActivity(new Intent(this, ServerActivity.class));
+        if (ServerConfig.get(this) == null) {
+            startActivity(new Intent(this, ServerActivity.class));
+        } else if (getIntent().getData() == null && !getIntent().getBooleanExtra("skipCheck", false)
+                && UpdateActivity.due(this)) {
+            startActivity(new Intent(this, UpdateActivity.class).putExtra("automatic", true));
+        } else {
+            return true;
+        }
         finish();
         return false;
     }

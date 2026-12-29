@@ -12,4 +12,11 @@
             android:targetPackage="io.github.jorges15.marmita"
             android:targetClass="io.github.jorges15.marmita.ServerActivity" />
     </shortcut>
+    <shortcut android:shortcutId="atualizacoes"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/updates">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.jorges15.marmita"
+            android:targetClass="io.github.jorges15.marmita.UpdateActivity" />
+    </shortcut>
 </shortcuts>
