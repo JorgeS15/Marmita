@@ -3,6 +3,15 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.15.0] - 2026-12-04
+
+### Added
+- **App Android** (`android/`): uma Trusted Web Activity que abre a Marmita em ecrã inteiro, com ícone próprio, a partir do mesmo servidor. A impressão por Bluetooth e as notificações push funcionam como no Chrome.
+  - **Servidor configurável**: na primeira vez, a app pede o endereço e testa-o (`/health`). Para mudar depois, carrega sem soltar no ícone → "Mudar servidor", ou vai a **Definições → App Android** (esta secção só aparece dentro da app).
+  - Os links para páginas do mesmo servidor abrem essa página.
+- **`/.well-known/assetlinks.json`**, com a variável `ANDROID_CERT_SHA256` (uma ou mais impressões digitais). É o que permite ao Chrome abrir a app sem a barra de endereço. A rota é pública.
+- Workflow **Android** no GitHub Actions: constrói o APK em cada alteração de `android/` (de release, assinado, se houver os secrets `ANDROID_KEYSTORE_*`; de debug, se não houver). Mostra a impressão digital SHA-256 no resumo e anexa o APK às Releases das tags `v*`.
+
 ## [1.14.3] - 2026-12-01
 
 ### Added

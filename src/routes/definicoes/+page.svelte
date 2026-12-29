@@ -1,8 +1,10 @@
 <script>
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import { PERSON_COLORS } from '$lib/constants.js';
 	import PushSettings from '$lib/components/PushSettings.svelte';
 	import { onMount } from 'svelte';
+	import { isAndroidApp } from '$lib/android.js';
 	import { initLabelPrefs, labelPrefs, saveLabelPrefs } from '$lib/labels/printing.svelte.js';
 
 	let { data, form } = $props();
@@ -12,6 +14,9 @@
 
 	// Preferências das etiquetas deste dispositivo (explicações visíveis ou não).
 	onMount(initLabelPrefs);
+
+	let androidApp = $state(false);
+	onMount(() => (androidApp = isAndroidApp()));
 
 	/** Mantém os valores após erro, limpa após sucesso. */
 	const submit = () => async ({ update, result }) => {
@@ -222,6 +227,17 @@
 				{/if}
 			</p>
 		</section>
+
+		{#if androidApp}
+			<section class="card stack" aria-labelledby="android">
+				<h2 id="android">App Android</h2>
+				<p class="muted small" style="margin:0">
+					A app está ligada a <code>{page.url.origin}</code>. Para usar outro servidor (ex.: o endereço da rede
+					de casa ou um domínio novo), muda-o aqui. Também dá para carregar sem soltar no ícone da app.
+				</p>
+				<a class="btn" href="marmita://servidor">Mudar servidor</a>
+			</section>
+		{/if}
 
 		<section class="card stack">
 			<form method="POST" action="/logout">

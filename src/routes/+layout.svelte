@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import TabBar from '$lib/components/TabBar.svelte';
+	import { detectAndroidApp } from '$lib/android.js';
 
 	let { data, children } = $props();
 
@@ -25,6 +26,7 @@
 	}
 
 	onMount(() => {
+		detectAndroidApp();
 		const onVisible = () => document.visibilityState === 'visible' && refresh();
 		const onOffline = () => (offline = true);
 		document.addEventListener('visibilitychange', onVisible);
