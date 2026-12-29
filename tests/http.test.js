@@ -178,6 +178,30 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 		expect(backslash.headers.get('location')).toBe('/');
 	});
 
+	test('cópia offline privada e chave do widget limitada e revogável', async () => {
+		expect((await fetch(B + '/api/offline')).status).toBe(401);
+		expect((await fetch(B + '/api/widget')).status).toBe(401);
+		expect((await req('/api/widget', { action: 'create' }, { cookie: '' })).status).toBe(401);
+		const snapshot = await req('/api/offline');
+		expect(snapshot.headers.get('cache-control')).toContain('no-store');
+		const copy = await snapshot.json();
+		expect(copy.days).toHaveLength(7);
+		expect(copy.items.some((/** @type {any} */ i) => i.name === 'Via IP')).toBe(true);
+		expect(JSON.stringify(copy)).not.toContain('"notes"');
+		const create = async () => (await (await req('/api/widget', { action: 'create' })).json()).token;
+		const read = (/** @type {string} */ token) => fetch(B + '/api/widget', { headers: { authorization: 'Bearer ' + token } });
+		const token = await create();
+		const result = await read(token);
+		expect(result.status).toBe(200);
+		expect(Object.keys(await result.json())).toEqual(['date', 'meals']);
+		expect((await fetch(B + '/api/offline', { headers: { authorization: 'Bearer ' + token } })).status).toBe(401);
+		const next = await create();
+		expect((await read(token)).status).toBe(401);
+		expect((await read(next)).status).toBe(200);
+		expect((await req('/api/widget', { action: 'revoke' })).status).toBe(204);
+		expect((await read(next)).status).toBe(401);
+	});
+
 	test('inventário → calendário → consumo', async () => {
 		expect((await req('/inventario/novo', { name: 'Bacalhau', category: 'massa_arroz', location: 'congelador', quantity: '2', stored_on: '', best_before: '', notes: '' })).status).toBe(303);
 		const [{ id }] = q(`SELECT id FROM items WHERE name = 'Bacalhau'`);

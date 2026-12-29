@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_body" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical"
+    android:paddingHorizontal="16dp" android:paddingVertical="8dp"
+    android:background="@drawable/widget_background">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical">
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="Marmita" android:textStyle="bold" android:textSize="19sp" android:textColor="@color/brand" />
+        <TextView android:id="@+id/widget_config" android:layout_width="44dp" android:layout_height="44dp"
+            android:gravity="center" android:text="⚙" android:textSize="21sp" android:textColor="@color/text"
+            android:contentDescription="Configurar widget" />
+        <TextView android:id="@+id/widget_refresh" android:layout_width="44dp" android:layout_height="44dp"
+            android:gravity="center" android:text="↻" android:textSize="24sp" android:textColor="@color/brand"
+            android:contentDescription="Atualizar refeições" />
+    </LinearLayout>
+    <TextView android:id="@+id/widget_text" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:ellipsize="end"
+        android:maxLines="6" android:textSize="15sp" android:textColor="@color/text"
+        android:text="Toca para configurar" />
+    <TextView android:id="@+id/widget_stamp" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/text_muted" />
+</LinearLayout>

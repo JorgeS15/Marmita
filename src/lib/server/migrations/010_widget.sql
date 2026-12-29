@@ -1,0 +1,4 @@
+CREATE TABLE widget_keys (
+  session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  digest TEXT NOT NULL UNIQUE
+);

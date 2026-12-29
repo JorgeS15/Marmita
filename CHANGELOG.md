@@ -3,6 +3,13 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.17.0] - 2026-12-29
+
+### Added
+- Consulta offline da semana, preparações e inventário pesquisável, com adesão por dispositivo.
+- Widget Android com as refeições do dia e uma chave de leitura revogável associada à sessão.
+- Diagnóstico Android da ligação, tempo de resposta, identificação do servidor e associação do APK.
+
 ## [1.16.0] - 2026-12-29
 
 ### Added

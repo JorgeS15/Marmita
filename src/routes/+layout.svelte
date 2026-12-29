@@ -4,11 +4,24 @@
 	import { invalidateAll } from '$app/navigation';
 	import TabBar from '$lib/components/TabBar.svelte';
 	import { detectAndroidApp } from '$lib/android.js';
+	import { syncOffline, enabled, forget } from '$lib/offline.js';
+	import { page } from '$app/state';
 
 	let { data, children } = $props();
 
 	let offline = $state(false);
 	let refreshing = false;
+	let saved = $state(false);
+	$effect(() => {
+		const user = data.user;
+		const current = page.data;
+		if (current) void syncOffline(user?.id);
+	});
+
+	function disconnected() {
+		saved = !!data.user && enabled(data.user.id);
+		offline = true;
+	}
 
 	/** Recarrega os dados se o servidor estiver acessível. */
 	async function refresh() {
@@ -16,10 +29,11 @@
 		refreshing = true;
 		try {
 			const res = await fetch('/health', { cache: 'no-store' });
-			offline = !res.ok;
+			if (!res.ok) disconnected();
+			else offline = false;
 			if (res.ok && data.user) await invalidateAll();
 		} catch {
-			offline = true;
+			disconnected();
 		} finally {
 			refreshing = false;
 		}
@@ -28,7 +42,13 @@
 	onMount(() => {
 		detectAndroidApp();
 		const onVisible = () => document.visibilityState === 'visible' && refresh();
-		const onOffline = () => (offline = true);
+		const onOffline = disconnected;
+		if (!navigator.onLine) disconnected();
+		/** @param {SubmitEvent} event */
+		function logout(event) {
+			if (event.target instanceof HTMLFormElement && new URL(event.target.action).pathname === '/logout') forget();
+		}
+		document.addEventListener('submit', logout, true);
 		document.addEventListener('visibilitychange', onVisible);
 		window.addEventListener('focus', refresh);
 		window.addEventListener('online', refresh);
@@ -36,6 +56,7 @@
 		const timer = setInterval(refresh, 60_000);
 
 		return () => {
+			document.removeEventListener('submit', logout, true);
 			document.removeEventListener('visibilitychange', onVisible);
 			window.removeEventListener('focus', refresh);
 			window.removeEventListener('online', refresh);
@@ -47,7 +68,8 @@
 
 {#if offline}
 	<div class="offline" role="status">
-		<span>Sem ligação ao servidor. As alterações não serão guardadas.</span>
+		<span>Sem ligação. As alterações não serão guardadas.</span>
+		{#if saved}<a href="/offline.html" data-sveltekit-reload>Consultar cópia</a>{/if}
 		<button class="btn small" onclick={refresh}>Tentar de novo</button>
 	</div>
 {/if}

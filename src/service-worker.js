@@ -46,7 +46,10 @@ sw.addEventListener('fetch', (event) => {
 	// Navegação: rede primeiro; sem ligação, mostra a página offline.
 	if (request.mode === 'navigate') {
 		event.respondWith(
-			fetch(request).catch(async () => (await caches.match(OFFLINE)) ?? Response.error())
+			fetch(request).then(async (res) => {
+				if (res.status >= 500) return (await caches.match(OFFLINE)) ?? res;
+				return res;
+			}).catch(async () => (await caches.match(OFFLINE)) ?? Response.error())
 		);
 	}
 	// Restantes pedidos (dados, ações): rede, sem cache.

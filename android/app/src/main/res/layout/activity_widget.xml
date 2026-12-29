@@ -1,0 +1,20 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Refeições de hoje" android:textColor="@color/text" android:textSize="24sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Adiciona o widget Marmita ao ecrã inicial. Na Marmita, abre Definições → Widget Android e copia a chave. Confirma o servidor antes de a colar."
+            android:layout_marginTop="16dp" android:textColor="@color/text" android:textSize="16sp" />
+        <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:textColor="@color/text_muted" android:accessibilityLiveRegion="polite" />
+        <EditText android:id="@+id/widget_key" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:inputType="textPassword" android:importantForAutofill="no" android:saveEnabled="false"
+            android:hint="Chave do widget" android:layout_marginTop="16dp" />
+        <Button android:id="@+id/widget_save" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Ligar widget" />
+        <Button android:id="@+id/widget_forget" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Apagar chave local" style="?android:attr/borderlessButtonStyle" />
+    </LinearLayout>
+</ScrollView>

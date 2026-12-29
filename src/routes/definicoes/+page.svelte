@@ -5,6 +5,7 @@
 	import PushSettings from '$lib/components/PushSettings.svelte';
 	import { onMount } from 'svelte';
 	import { isAndroidApp } from '$lib/android.js';
+	import DeviceSettings from '$lib/components/DeviceSettings.svelte';
 	import { initLabelPrefs, labelPrefs, saveLabelPrefs } from '$lib/labels/printing.svelte.js';
 
 	let { data, form } = $props();
@@ -228,6 +229,7 @@
 			</p>
 		</section>
 
+		{#if data.user}<DeviceSettings userId={data.user.id} />{/if}
 		{#if androidApp}
 			<section class="card stack" aria-labelledby="android">
 				<h2 id="android">App Android</h2>
@@ -236,6 +238,7 @@
 					de casa ou um domínio novo), muda-o aqui. Também dá para carregar sem soltar no ícone da app.
 				</p>
 				<a class="btn" href="marmita://servidor">Mudar servidor</a>
+				<a class="btn" href="marmita://diagnostico">Diagnosticar ligação</a>
 				<a class="btn" href="marmita://atualizacoes">Verificar atualizações da app</a>
 			</section>
 		{/if}

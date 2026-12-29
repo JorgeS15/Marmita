@@ -1,39 +1,96 @@
 <!doctype html>
 <html lang="pt-PT">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<meta name="color-scheme" content="light dark" />
-		<title>Sem ligação · Marmita</title>
-		<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
-		<style>
-			:root { --bg: #faf7f2; --text: #1c1917; --muted: #6b6259; --accent: #c2410c; --on-accent: #fff; }
-			@media (prefers-color-scheme: dark) {
-				:root { --bg: #12100e; --text: #f5f0ea; --muted: #a8a29e; --accent: #fb923c; --on-accent: #1c1917; }
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="color-scheme" content="light dark">
+	<title>Consulta offline · Marmita</title>
+	<style>
+		:root { --bg:#faf7f2; --card:white; --ink:#1c1917; --muted:#675e55; --accent:#b13c0e; --on:white; --line:#e6ded5 }
+		@media(prefers-color-scheme:dark) { :root { --bg:#12100e; --card:#211e1a; --ink:#faf7f2; --muted:#c3b9ae; --accent:#fb923c; --on:#181410; --line:#413932 } }
+		* { box-sizing:border-box }
+		body { background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,sans-serif; margin:auto; max-width:720px; padding:calc(20px + env(safe-area-inset-top)) 18px 48px }
+		header,nav { display:flex; gap:10px; align-items:center; justify-content:space-between }
+		header strong { margin-right:auto; font-size:1.2rem }
+		h1 { font-size:1.6rem; margin-bottom:4px }
+		p,small { color:var(--muted); margin:0 0 16px }
+		button,input { background:var(--card); color:var(--ink); border:1px solid var(--line); font:inherit; border-radius:12px; min-height:46px; padding:8px 14px }
+		button { font-weight:600; cursor:pointer }
+		nav button { flex:1 }
+		button[aria-pressed=true] { background:var(--accent); color:var(--on); border-color:transparent }
+		input { margin-top:14px; width:100% }
+		section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 18px; margin-top:14px; overflow-wrap:anywhere }
+		h2 { color:var(--accent); font-size:1rem; margin:0; text-transform:capitalize }
+		article { border-top:1px solid var(--line); padding-top:10px; margin-top:10px }
+		small,b { display:block; margin:0 }
+	</style>
+</head>
+<body>
+	<header><img width="36" height="36" src="/icons/favicon.svg" alt=""><strong>Marmita</strong><button id="retry">Voltar à app</button></header>
+	<h1>Consulta offline</h1>
+	<p id="info" role="status">Sem cópia disponível. Com ligação, ativa a consulta offline nas Definições.</p>
+	<nav hidden id="tabs" style="display:none"><button id="week">Semana</button><button id="stock">Inventário</button></nav>
+	<input type="search" id="search" placeholder="Pesquisar por nome ou local" aria-label="Pesquisar inventário" hidden>
+	<main></main>
+	<script>
+		const el = id => document.getElementById(id);
+		const main = document.querySelector('main');
+		const key = 'marmita-offline-v1';
+		let data;
+		function node(parent, tag, value) {
+			const n = document.createElement(tag);
+			if (value != null) n.textContent = value;
+			parent.appendChild(n);
+			return n;
+		}
+		function show(stock) {
+			main.replaceChildren();
+			el('week').setAttribute('aria-pressed', String(!stock));
+			el('stock').setAttribute('aria-pressed', String(stock));
+			el('search').hidden = !stock;
+			if (stock) {
+				const query = el('search').value.toLowerCase().trim();
+				for (const i of data.items) {
+					if (!(i.name + ' ' + i.location).toLowerCase().includes(query)) continue;
+					const card = node(main, 'section');
+					node(card, 'h2', i.location);
+					node(card, 'b', i.name);
+					node(card, 'small', 'Stock: ' + i.stock + ' · Livre: ' + i.free);
+					if (i.until) node(card, 'small', 'Consumir até ' + i.until.split('-').reverse().join('/'));
+				}
+				if (!main.children.length) node(main, 'section', 'Sem itens para mostrar.');
+			} else for (const day of data.days) {
+				const card = node(main, 'section');
+				node(card, 'h2', day.label);
+				const entries = day.meals.concat(day.preparations);
+				if (!entries.length) node(card, 'small', 'Sem refeições planeadas');
+				for (const m of entries) {
+					const row = node(card, 'article');
+					node(row, 'small', m.label);
+					node(row, 'b', m.title);
+					node(row, 'small', m.detail);
+				}
 			}
-			body {
-				margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px;
-				box-sizing: border-box; background: var(--bg); color: var(--text); text-align: center;
-				font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-			}
-			img { width: 72px; height: 72px; }
-			h1 { font-size: 1.3rem; margin: 16px 0 8px; }
-			p { color: var(--muted); margin: 0 0 20px; max-width: 320px; }
-			button {
-				min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; font: inherit; font-weight: 600;
-				background: var(--accent); color: var(--on-accent); cursor: pointer;
-			}
-		</style>
-	</head>
-	<body>
-		<main>
-			<img src="/icons/favicon.svg" alt="" />
-			<h1>Sem ligação ao servidor</h1>
-			<p>A Marmita precisa de ligação ao servidor para mostrar o inventário e o calendário.</p>
-			<button onclick="location.reload()">Tentar de novo</button>
-		</main>
-		<script>
-			addEventListener('online', () => location.reload());
-		</script>
-	</body>
+		}
+		el('retry').onclick = () => location.replace('/');
+		el('week').onclick = () => show(false);
+		el('stock').onclick = el('search').oninput = () => show(true);
+		function load() {
+			main.replaceChildren();
+			el('tabs').style.display = 'none';
+			el('search').hidden = true;
+			el('info').textContent = 'Sem cópia disponível. Com ligação, ativa a consulta offline nas Definições.';
+			try {
+				data = JSON.parse(localStorage.getItem(key));
+				if (!data || String(data.owner) !== localStorage.getItem('marmita-offline-owner')) return;
+				el('info').textContent = 'Só leitura · Guardado em ' + new Date(data.saved).toLocaleString('pt-PT');
+				el('tabs').hidden = false;
+				el('tabs').style.display = 'flex';
+				show(location.pathname.startsWith('/inventario'));
+			} catch { /* armazenamento indisponível */ }
+		}
+		addEventListener('pageshow', load);
+		addEventListener('storage', load);
+	</script>
+</body>
 </html>

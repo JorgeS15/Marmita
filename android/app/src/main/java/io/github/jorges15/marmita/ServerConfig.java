@@ -18,7 +18,15 @@ final class ServerConfig {
     }
 
     static void set(Context context, String url) {
+        if (!url.equals(get(context))) MealWidget.configure(context, null);
         prefs(context).edit().putString(KEY_URL, url).apply();
+    }
+
+    static boolean widgetAllowed(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        return "https".equals(uri.getScheme()) || "127.0.0.1".equals(uri.getHost())
+                || "localhost".equals(uri.getHost());
     }
 
     /**

@@ -55,6 +55,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/server_save" />
+        <Button android:id="@+id/diagnose" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Diagnosticar ligação" />
 
         <TextView
             android:layout_width="match_parent"
@@ -69,5 +71,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/updates" />
+        <Button android:id="@+id/open_widget" style="?android:attr/borderlessButtonStyle"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Configurar widget" />
     </LinearLayout>
 </ScrollView>

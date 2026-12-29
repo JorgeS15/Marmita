@@ -20,6 +20,8 @@
     <!-- Tráfego sem HTTPS só para o teste de ligação a servidores na rede local (ex.: http://192.168.1.10:4004). -->
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup"
+        android:dataExtractionRules="@xml/extraction"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -79,6 +81,22 @@
             </intent-filter>
         </activity>
 
+        <receiver android:name=".MealWidget" android:exported="false" android:label="Marmita · Refeições de hoje">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/meal_widget" />
+        </receiver>
+        <activity android:name=".WidgetActivity" android:exported="true"
+            android:theme="@style/Theme.Marmita" android:label="Widget Marmita">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="marmita" android:host="widget" />
+            </intent-filter>
+        </activity>
+
         <!-- Escolher / mudar o endereço do servidor. -->
         <activity
             android:name=".ServerActivity"
@@ -93,6 +111,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="marmita" android:host="servidor" />
+                <data android:scheme="marmita" android:host="diagnostico" />
             </intent-filter>
         </activity>
     </application>

@@ -42,6 +42,11 @@ public class ServerActivity extends Activity {
 
         String current = ServerConfig.get(this);
         if (current != null) urlField.setText(current);
+        findViewById(R.id.diagnose).setOnClickListener(v -> diagnose());
+        findViewById(R.id.open_widget).setOnClickListener(v ->
+                startActivity(new Intent(this, WidgetActivity.class)));
+        if (getIntent().getData() != null && "diagnostico".equals(getIntent().getData().getHost())
+                && current != null) diagnose();
 
         save.setOnClickListener(v -> submit());
         urlField.setOnEditorActionListener((v, actionId, event) -> {
@@ -53,8 +58,42 @@ public class ServerActivity extends Activity {
         });
     }
 
+    private void diagnose() {
+        String address = ServerConfig.normalize(urlField.getText().toString());
+        if (address == null) {
+            showStatus(getString(R.string.server_invalid));
+            return;
+        }
+        unverified = null;
+        save.setText(R.string.server_save);
+        save.setEnabled(false);
+        urlField.setEnabled(false);
+        findViewById(R.id.diagnose).setEnabled(false);
+        status.setTextColor(getColor(R.color.text));
+        showStatus("A testar a ligação e a associação Android…");
+        executor.execute(() -> {
+            String report;
+            try {
+                byte[] cert = getPackageManager().getPackageInfo(getPackageName(),
+                        android.content.pm.PackageManager.GET_SIGNATURES).signatures[0].toByteArray();
+                report = ServerTools.diagnose(address, getPackageName(), cert);
+            } catch (Exception e) {
+                report = "Não foi possível verificar a assinatura da app.";
+            }
+            String result = report;
+            main.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                save.setEnabled(true);
+                urlField.setEnabled(true);
+                findViewById(R.id.diagnose).setEnabled(true);
+                showStatus(result);
+            });
+        });
+    }
+
     private void submit() {
         if (!save.isEnabled()) return;
+        status.setTextColor(getColor(R.color.error));
         String url = ServerConfig.normalize(urlField.getText().toString());
         if (url == null) {
             showStatus(getString(R.string.server_invalid));
@@ -68,6 +107,7 @@ public class ServerActivity extends Activity {
         save.setEnabled(false);
         urlField.setEnabled(false);
         save.setText(R.string.server_checking);
+        findViewById(R.id.diagnose).setEnabled(false);
         status.setVisibility(View.GONE);
         executor.execute(() -> {
             String error = check(url);
@@ -75,6 +115,7 @@ public class ServerActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 urlField.setEnabled(true);
                 save.setEnabled(true);
+                findViewById(R.id.diagnose).setEnabled(true);
                 if (error == null) {
                     open(url);
                 } else {
