@@ -1,39 +1,37 @@
-const KEY = 'marmita-offline-v1';
+import { change, park, sync } from '../../static/offline-store.js';
+
 const OWNER = 'marmita-offline-owner';
-let generation = 0;
 
 /** @param {number} id */
 export function enabled(id) {
 	try { return localStorage.getItem(OWNER) === String(id); } catch { return false; }
 }
 
-export function forget() {
-	generation++;
+export async function forget() {
 	try {
-		localStorage.removeItem(KEY);
+		const state = await change();
+		if (state?.ops.length && !confirm('Há alterações por enviar. Queres apagá-las definitivamente?')) return false;
+		await change((now) => {
+			if (now?.stamp !== state?.stamp) throw new Error('A cópia foi alterada.');
+			return null;
+		});
+		localStorage.removeItem('marmita-offline-v1');
 		localStorage.removeItem(OWNER);
-	} catch { /* armazenamento bloqueado */ }
+		return true;
+	} catch { return false; }
 }
 
 /** @param {number | undefined} id @param {boolean} [activate] */
 export async function syncOffline(id, activate = false) {
-	if (!id) { forget(); return false; }
-	const ticket = ++generation;
 	try {
-		if (!enabled(id)) {
-			forget();
-			if (!activate) return false;
+		if (!id || !enabled(id)) {
+			localStorage.removeItem('marmita-offline-v1');
+			await change((state, store) => state && state.owner !== id ? park(state, store) : undefined);
+			if (!id || !activate) return false;
 			localStorage.setItem(OWNER, String(id));
-			return syncOffline(id);
 		}
-		const res = await fetch('/api/offline', { cache: 'no-store', redirect: 'manual' });
-		if (ticket !== generation || !enabled(id)) return false;
-		if (res.status === 401 || res.type === 'opaqueredirect') { forget(); return false; }
-		if (!res.ok) return false;
-		const snapshot = await res.json();
-		if (ticket !== generation || !enabled(id)) return false;
-		if (snapshot.owner !== id) { forget(); return false; }
-		localStorage.setItem(KEY, JSON.stringify({ ...snapshot, saved: Date.now() }));
-		return true;
+		const status = await sync(id);
+		if (status === 'ok') localStorage.removeItem('marmita-offline-v1');
+		return status === 'ok';
 	} catch { return false; }
 }

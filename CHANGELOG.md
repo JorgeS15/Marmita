@@ -3,6 +3,13 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.18.0] - 2026-12-29
+
+### Added
+- Modo offline com edição de inventário e planeamento de refeições na semana guardada. Os itens criados sem rede ficam logo disponíveis para planear.
+- Sincronização automática ao recuperar a ligação e ao reabrir a aplicação. O envio em segundo plano depende do navegador. A fila é guardada por conta, com confirmação antes de descartar alterações.
+- Prevenção de duplicados e deteção de conflitos entre dispositivos. O servidor valida o lote completo antes de confirmar alterações.
+
 ## [1.17.0] - 2026-12-29
 
 ### Added

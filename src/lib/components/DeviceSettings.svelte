@@ -45,13 +45,13 @@
 </script>
 
 <section class="card stack">
-	<h2>Consulta offline</h2>
-	<p class="muted small">Guarda a semana atual e o inventário neste navegador, só para consulta. Usa apenas num dispositivo pessoal. Terminar sessão apaga a cópia.</p>
+	<h2>Modo offline</h2>
+	<p class="muted small">Guarda a semana e o inventário neste navegador. Podes editar sem rede. A Marmita envia as alterações quando a ligação regressar. Usa apenas num dispositivo pessoal.</p>
 	{#if supported}
 		<button class="btn" disabled={busy} onclick={save}>{busy ? 'A guardar…' : active ? 'Atualizar cópia' : 'Ativar neste dispositivo'}</button>
 		{#if active}
-			<a href="/offline.html" data-sveltekit-reload class="btn">Consultar cópia</a>
-			<button class="btn" disabled={busy} onclick={() => { forget(); active = false; info = 'Cópia apagada.'; }}>Desativar e apagar</button>
+			<a href="/offline.html" data-sveltekit-reload class="btn">Abrir modo offline</a>
+			<button class="btn" disabled={busy} onclick={async () => { if (await forget()) { active = false; info = 'Cópia apagada.'; } }}>Desativar e apagar</button>
 		{/if}
 	{:else}
 		<p>Abre a Marmita por HTTPS num navegador compatível para ativar a consulta offline.</p>

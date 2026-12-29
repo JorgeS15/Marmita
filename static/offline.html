@@ -4,7 +4,8 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<meta name="color-scheme" content="light dark">
-	<title>Consulta offline · Marmita</title>
+	<title>Modo offline · Marmita</title>
+	<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 	<style>
 		:root { --bg:#faf7f2; --card:white; --ink:#1c1917; --muted:#675e55; --accent:#b13c0e; --on:white; --line:#e6ded5 }
 		@media(prefers-color-scheme:dark) { :root { --bg:#12100e; --card:#211e1a; --ink:#faf7f2; --muted:#c3b9ae; --accent:#fb923c; --on:#181410; --line:#413932 } }
@@ -14,7 +15,7 @@
 		header strong { margin-right:auto; font-size:1.2rem }
 		h1 { font-size:1.6rem; margin-bottom:4px }
 		p,small { color:var(--muted); margin:0 0 16px }
-		button,input { background:var(--card); color:var(--ink); border:1px solid var(--line); font:inherit; border-radius:12px; min-height:46px; padding:8px 14px }
+		button,input,select { background:var(--card); color:var(--ink); border:1px solid var(--line); font:inherit; border-radius:12px; min-height:46px; padding:8px 14px }
 		button { font-weight:600; cursor:pointer }
 		nav button { flex:1 }
 		button[aria-pressed=true] { background:var(--accent); color:var(--on); border-color:transparent }
@@ -22,75 +23,44 @@
 		section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 18px; margin-top:14px; overflow-wrap:anywhere }
 		h2 { color:var(--accent); font-size:1rem; margin:0; text-transform:capitalize }
 		article { border-top:1px solid var(--line); padding-top:10px; margin-top:10px }
+
 		small,b { display:block; margin:0 }
+		[hidden] {display:none!important}
+		.primary {background:var(--accent); color:var(--on); border-color:transparent}
+		dialog {width:min(94vw,480px); background:var(--card); color:var(--ink); border:none; border-radius:18px; padding:22px; max-height:90dvh}
+		dialog::backdrop {background:#17120988}
+		label {display:block; font-size:.92rem; margin-top:12px; font-weight:600}
+		label input,select {display:block; width:100%; margin-top:4px; font-weight:400}
+		.actions {display:flex; gap:8px; margin-top:14px; flex-wrap:wrap}
+		.actions button {flex:1}
+		section button {margin-top:8px; min-height:40px; font-size:.9rem}
+		#problem {border:2px solid var(--accent); margin-bottom:16px}
+		#problem p {margin:8px 0}
+		#notice,#error {color:var(--accent); margin:8px 0; font-weight:600}
+		#info {margin-bottom:6px}
+		nav {margin-top:16px}
 	</style>
 </head>
 <body>
 	<header><img width="36" height="36" src="/icons/favicon.svg" alt=""><strong>Marmita</strong><button id="retry">Voltar à app</button></header>
-	<h1>Consulta offline</h1>
-	<p id="info" role="status">Sem cópia disponível. Com ligação, ativa a consulta offline nas Definições.</p>
-	<nav hidden id="tabs" style="display:none"><button id="week">Semana</button><button id="stock">Inventário</button></nav>
-	<input type="search" id="search" placeholder="Pesquisar por nome ou local" aria-label="Pesquisar inventário" hidden>
+	<h1>Modo offline</h1>
+	<p id="info">A abrir a cópia guardada…</p>
+	<p id="notice" role="status"></p>
+	<section id="problem" hidden></section>
+	<div id="controls" hidden>
+		<nav><button id="week">Semana</button><button id="stock">Inventário</button></nav>
+		<div class="actions"><button id="add" class="primary">Planear refeição</button><button id="sync">Sincronizar</button></div>
+		<input type="search" id="search" placeholder="Pesquisar por nome ou local" aria-label="Pesquisar inventário" hidden>
+	</div>
 	<main></main>
-	<script>
-		const el = id => document.getElementById(id);
-		const main = document.querySelector('main');
-		const key = 'marmita-offline-v1';
-		let data;
-		function node(parent, tag, value) {
-			const n = document.createElement(tag);
-			if (value != null) n.textContent = value;
-			parent.appendChild(n);
-			return n;
-		}
-		function show(stock) {
-			main.replaceChildren();
-			el('week').setAttribute('aria-pressed', String(!stock));
-			el('stock').setAttribute('aria-pressed', String(stock));
-			el('search').hidden = !stock;
-			if (stock) {
-				const query = el('search').value.toLowerCase().trim();
-				for (const i of data.items) {
-					if (!(i.name + ' ' + i.location).toLowerCase().includes(query)) continue;
-					const card = node(main, 'section');
-					node(card, 'h2', i.location);
-					node(card, 'b', i.name);
-					node(card, 'small', 'Stock: ' + i.stock + ' · Livre: ' + i.free);
-					if (i.until) node(card, 'small', 'Consumir até ' + i.until.split('-').reverse().join('/'));
-				}
-				if (!main.children.length) node(main, 'section', 'Sem itens para mostrar.');
-			} else for (const day of data.days) {
-				const card = node(main, 'section');
-				node(card, 'h2', day.label);
-				const entries = day.meals.concat(day.preparations);
-				if (!entries.length) node(card, 'small', 'Sem refeições planeadas');
-				for (const m of entries) {
-					const row = node(card, 'article');
-					node(row, 'small', m.label);
-					node(row, 'b', m.title);
-					node(row, 'small', m.detail);
-				}
-			}
-		}
-		el('retry').onclick = () => location.replace('/');
-		el('week').onclick = () => show(false);
-		el('stock').onclick = el('search').oninput = () => show(true);
-		function load() {
-			main.replaceChildren();
-			el('tabs').style.display = 'none';
-			el('search').hidden = true;
-			el('info').textContent = 'Sem cópia disponível. Com ligação, ativa a consulta offline nas Definições.';
-			try {
-				data = JSON.parse(localStorage.getItem(key));
-				if (!data || String(data.owner) !== localStorage.getItem('marmita-offline-owner')) return;
-				el('info').textContent = 'Só leitura · Guardado em ' + new Date(data.saved).toLocaleString('pt-PT');
-				el('tabs').hidden = false;
-				el('tabs').style.display = 'flex';
-				show(location.pathname.startsWith('/inventario'));
-			} catch { /* armazenamento indisponível */ }
-		}
-		addEventListener('pageshow', load);
-		addEventListener('storage', load);
-	</script>
+	<dialog id="dialog" aria-labelledby="heading">
+		<form id="form">
+			<h2 id="heading"></h2>
+			<div id="fields"></div>
+			<div id="error" role="alert"></div>
+			<div class="actions"><button type="button" id="cancel">Cancelar</button><button class="primary" type="submit">Guardar</button></div>
+		</form>
+	</dialog>
+	<script type="module" src="/offline-editor.js"></script>
 </body>
 </html>

@@ -202,6 +202,45 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 		expect((await read(next)).status).toBe(401);
 	});
 
+	test('offline: grava uma única vez, liga itens locais e reverte o lote em conflito', async () => {
+		const snapshot = await (await req('/api/offline')).json();
+		const send = (/** @type {any[]} */ ops, scope = snapshot.scope, auth = cookie) =>
+			fetch(B + '/api/offline', {
+				method: 'POST', headers: { cookie: auth, origin: B, 'content-type': 'application/json' },
+				body: JSON.stringify({ scope, ops })
+			});
+		const item = { key: crypto.randomUUID(), kind: 'item', action: 'create',
+			fields: { name: 'Sopa offline', quantity: 3, category: 'sopa', location: 'congelador' } };
+		const meal = { key: crypto.randomUUID(), kind: 'meal', action: 'create', itemRev: item.key,
+			fields: { date: snapshot.days[1].date, slot: 'jantar', item_id: item.key, units: 0.5 } };
+		expect((await send([item], 'outra-conta')).status).toBe(403);
+		expect((await send([item], snapshot.scope, '')).status).toBe(401);
+		expect((await send([item, { ...meal, fields: { ...meal.fields, units: 4 } }])).status).toBe(409);
+		expect(q("SELECT id FROM items WHERE name='Sopa offline'")).toHaveLength(0);
+		expect((await send([item, meal])).status).toBe(200);
+		const again = await send([item, meal]);
+		expect(again.status).toBe(200);
+		const copy = await again.json();
+		const saved = copy.items.find((/** @type {any} */ i) => i.name === 'Sopa offline');
+		expect(saved.planned).toBe(0.5);
+		const entry = copy.days[1].meals.find((/** @type {any} */ m) => m.item_id === saved.id);
+		expect(q('SELECT id FROM plan_entries WHERE item_id=?', saved.id)).toHaveLength(1);
+		const edit = { ...item, key: crypto.randomUUID(), id: saved.id, rev: saved.rev,
+			action: 'edit', fields: { ...item.fields, quantity: 2 } };
+		const move = { ...meal, key: crypto.randomUUID(), id: entry.id, rev: entry.rev,
+			action: 'edit', fields: { ...meal.fields, date: copy.days[2].date, units: 1 } };
+		expect((await send([edit, move])).status).toBe(200);
+		const stale = await send([{ ...edit, key: crypto.randomUUID() }]);
+		expect(stale.status).toBe(409);
+		expect((await stale.json()).current.quantity).toBe(2);
+		expect(q('SELECT date, units FROM plan_entries WHERE id=?', entry.id)[0]).toMatchObject({ date: copy.days[2].date, units: 1 });
+		expect((await send([{ ...move, key: crypto.randomUUID(), action: 'remove' }])).status).toBe(409);
+		const fresh = await (await req('/api/offline')).json();
+		const changed = fresh.days[2].meals.find((/** @type {any} */ m) => m.id === entry.id);
+		expect((await send([{ ...move, key: crypto.randomUUID(), action: 'remove', rev: changed.rev }])).status).toBe(200);
+		expect(q('SELECT id FROM plan_entries WHERE id=?', entry.id)).toHaveLength(0);
+	});
+
 	test('inventário → calendário → consumo', async () => {
 		expect((await req('/inventario/novo', { name: 'Bacalhau', category: 'massa_arroz', location: 'congelador', quantity: '2', stored_on: '', best_before: '', notes: '' })).status).toBe(303);
 		const [{ id }] = q(`SELECT id FROM items WHERE name = 'Bacalhau'`);

@@ -143,11 +143,22 @@ Para que o limite de tentativas de login conte o IP real atrás do proxy, define
 
 ### App Android
 
-Há também uma app Android (`android/`), para instalar por APK. É uma **Trusted Web Activity** que abre o teu servidor no motor do Chrome. Partilha a sessão e a consulta offline com o navegador.
+Há também uma app Android (`android/`), para instalar por APK. É uma **Trusted Web Activity** que abre o teu servidor no motor do Chrome. Partilha a sessão e o modo offline com o navegador.
 
-#### Consulta offline, widget e diagnóstico (1.17.0)
+#### Modo offline (1.18.0)
 
-- **Consulta offline** — Num dispositivo pessoal com HTTPS, abre **Definições → Consulta offline → Ativar neste dispositivo**. O navegador guarda localmente uma cópia legível da semana atual, preparações e inventário, atualizada enquanto usas a app. Sem ligação, abre a app ou toca em **Consultar cópia**. Confirma a hora da cópia. Não há edição offline. Termina a sessão com ligação ou usa **Desativar e apagar** para remover os dados desse navegador. Uma revogação remota não apaga uma cópia num dispositivo desligado.
+Com ligação HTTPS, abre **Definições → Modo offline → Ativar neste dispositivo**. Se já tinhas a consulta offline ativa, abre a Marmita com ligação após a atualização para renovar a cópia. Confirma a data e hora em **Abrir modo offline** antes de sair de casa.
+
+Sem ligação, abre a app ou escolhe **Modo offline** no aviso. Faz as alterações nesse ecrã. Os formulários normais continuam a precisar do servidor.
+
+- **Inventário** — Cria, edita ou arquiva itens sem reservas. Podes alterar o nome, a categoria, o local, as doses e as datas. As notas existentes ficam no servidor.
+- **Semana** — Planeia nos sete dias da cópia guardada, com texto livre ou itens do inventário, incluindo os que acabaste de criar. Podes mudar a pessoa, as doses, o dia e a refeição, ou retirar uma refeição planeada. Para trocar o item associado, retira e volta a planear. As preparações e as refeições já confirmadas são só para consulta.
+- **Sincronização** — Depois de guardar, confirma o contador **Por enviar**. A app tenta sincronizar ao voltar a ligação, periodicamente enquanto está aberta e ao reabrir. Se o navegador suportar Background Sync, também pode enviar com a app fechada. Podes usar **Sincronizar** a qualquer momento. A fila suporta até 500 operações, com limite de 480 000 bytes.
+- **Conflitos** — O servidor verifica as revisões e as doses livres. Um conflito suspende o lote inteiro. Compara os dois valores antes de escolher qual manter. Descartar uma alteração pode retirar também as que dependem dela. Uma refeição entretanto consumida não pode ser substituída offline.
+- **Privacidade** — Usa apenas dispositivos pessoais. O navegador guarda os dados no IndexedDB. Se a sessão expirar, volta a entrar na mesma conta para recuperar a fila. Terminar sessão ou desativar apaga a cópia ativa, com confirmação se houver alterações pendentes. Não limpes os dados do navegador antes de confirmar a sincronização. Uma revogação remota não apaga uma cópia num dispositivo desligado.
+
+#### Widget e diagnóstico (1.17.0)
+
 - **Widget Android** — Adiciona **Marmita · Refeições de hoje** ao ecrã inicial. Em **Definições → Widget Android**, gera e copia a chave. Abre a configuração do widget, confirma o servidor HTTPS guardado e cola a chave. A chave permite apenas ler as refeições de hoje. Gerar outra, revogar ou terminar a sessão invalida-a. A app pede atualizações a cada 30 minutos, sujeitas à gestão de bateria do Android. Toca em ↻ para atualizar. Sem rede, mantém a última leitura datada. A chave e os dados ficam fora das cópias de segurança Android.
 - **Diagnóstico** — Carrega sem soltar no ícone → **Mudar servidor → Diagnosticar ligação**. Podes testar um endereço sem o guardar. O teste verifica a resposta de `/health` e, com HTTPS, compara a assinatura instalada com `/.well-known/assetlinks.json`. A decisão final de esconder a barra é do navegador.
 

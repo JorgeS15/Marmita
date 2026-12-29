@@ -4,12 +4,25 @@
 /// <reference lib="webworker" />
 // Cache apenas do "app shell" (build + ficheiros estáticos). Os dados vêm sempre do servidor.
 import { build, files, version } from '$service-worker';
+import { change, sync } from '../static/offline-store.js';
 
 const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 
 const CACHE = `marmita-${version}`;
 const OFFLINE = '/offline.html';
 const ASSETS = new Set([...build, ...files]);
+
+sw.addEventListener('sync', (raw) => {
+	const event = /** @type {ExtendableEvent & {tag: string}} */ (raw);
+	if (event.tag !== 'marmita-edits') return;
+	event.waitUntil((async () => {
+		const state = await change();
+		if (!state?.ops.length) return;
+		const result = await sync(state.owner, true);
+		if (result === 'retry') throw new Error('Sem ligação ao servidor.');
+		for (const client of await sw.clients.matchAll()) client.postMessage('marmita-sync');
+	})());
+});
 
 sw.addEventListener('install', (event) => {
 	event.waitUntil(

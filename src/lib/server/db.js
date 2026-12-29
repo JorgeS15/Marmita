@@ -64,21 +64,27 @@ export function db() {
 	return instance;
 }
 
+let depth = 0;
 /**
- * Corre `fn` numa transação. Faz rollback se lançar exceção.
+ * Corre `fn` numa transação síncrona. Um lote offline pode invocar
+ * operações que já usam transaction() sem confirmar o lote antes do fim.
  * @template T
  * @param {() => T} fn
  * @returns {T}
  */
 export function transaction(fn) {
 	const d = db();
-	d.exec('BEGIN IMMEDIATE');
+	const nested = depth > 0;
+	d.exec(nested ? 'SAVEPOINT inner_write' : 'BEGIN IMMEDIATE');
+	depth++;
 	try {
 		const result = fn();
-		d.exec('COMMIT');
+		d.exec(nested ? 'RELEASE inner_write' : 'COMMIT');
 		return result;
 	} catch (err) {
-		d.exec('ROLLBACK');
+		d.exec(nested ? 'ROLLBACK TO inner_write; RELEASE inner_write' : 'ROLLBACK');
 		throw err;
+	} finally {
+		depth--;
 	}
 }
