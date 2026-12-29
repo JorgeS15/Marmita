@@ -59,7 +59,8 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 				ORIGIN: B,
 				BACKUP_KEEP: '0',
 				TZ: 'Europe/Lisbon',
-				ANDROID_CERT_SHA256: 'ab'.repeat(32)
+				ANDROID_PACKAGE: undefined,
+				ANDROID_CERT_SHA256: undefined
 			},
 			stdio: 'ignore'
 		});
@@ -96,7 +97,9 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 		expect(res.headers.get('content-type')).toContain('application/json');
 		const [link] = await res.json();
 		expect(link.target.package_name).toBe('io.github.jorges15.marmita');
-		expect(link.target.sha256_cert_fingerprints).toEqual([Array(32).fill('AB').join(':')]);
+		expect(link.target.sha256_cert_fingerprints).toEqual([
+			'5A:DF:44:D3:47:49:1C:7B:8C:19:5B:BE:44:9C:70:07:C1:67:40:6B:12:D2:FA:83:2A:88:88:DF:E3:D0:48:08'
+		]);
 	});
 
 	test('setup cria a primeira conta e entra', async () => {

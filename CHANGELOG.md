@@ -3,6 +3,11 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.15.1] - 2026-12-29
+
+### Changed
+- O servidor reconhece a assinatura da app Android oficial por omissão. Quem usa HTTPS já não precisa de configurar `ANDROID_CERT_SHA256` no Docker. Um valor vazio desativa a associação.
+
 ## [1.15.0] - 2026-12-04
 
 ### Added

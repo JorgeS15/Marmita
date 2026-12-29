@@ -12,8 +12,17 @@ describe('assetlinks.json (app Android)', () => {
 		expect(normalizeFingerprint('zz'.repeat(32))).toBeNull();
 	});
 
-	test('sem ANDROID_CERT_SHA256 devolve uma lista vazia', () => {
-		expect(assetLinks({})).toEqual([]);
+	test('só o pacote oficial recebe o certificado por omissão', () => {
+		const [link] = assetLinks({});
+		expect(link.target.package_name).toBe('io.github.jorges15.marmita');
+		expect(link.target.sha256_cert_fingerprints).toEqual([
+			'5A:DF:44:D3:47:49:1C:7B:8C:19:5B:BE:44:9C:70:07:C1:67:40:6B:12:D2:FA:83:2A:88:88:DF:E3:D0:48:08'
+		]);
+		expect(assetLinks({ ANDROID_PACKAGE: 'pt.exemplo.marmita' })).toEqual([]);
+	});
+
+	test('um valor vazio ou inválido desativa a associação', () => {
+		expect(assetLinks({ ANDROID_CERT_SHA256: '' })).toEqual([]);
 		expect(assetLinks({ ANDROID_CERT_SHA256: ' , lixo' })).toEqual([]);
 	});
 

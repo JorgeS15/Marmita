@@ -4,7 +4,7 @@
     <string name="server_title">Servidor da Marmita</string>
     <string name="server_intro">Endereço do servidor da Marmita, tal como o abres no browser.</string>
     <string name="server_hint">https://marmita.exemplo.pt</string>
-    <string name="server_note">Para a app abrir em ecrã inteiro (sem a barra do Chrome), o servidor tem de usar HTTPS e ter ANDROID_CERT_SHA256 definido. Ver o README.</string>
+    <string name="server_note">Usa HTTPS para abrir em ecrã inteiro. A partir da versão 1.15.1, o servidor reconhece a app oficial por omissão.</string>
     <string name="server_save">Ligar</string>
     <string name="server_save_anyway">Guardar mesmo assim</string>
     <string name="server_checking">A verificar…</string>

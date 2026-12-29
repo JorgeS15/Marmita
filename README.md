@@ -80,7 +80,7 @@ No primeiro acesso aparece o ecrã **Setup** para criar a primeira conta. As out
 | `BACKUP_KEEP` | `14` | Número de cópias diárias da base de dados guardadas em `data/backups/` (`0` desliga). |
 | `VAPID_SUBJECT` | `ORIGIN` (ou `mailto:marmita@example.com`) | Opcional. Contacto enviado aos serviços de push (Google, Apple, Mozilla). |
 | `HA_URL` | — | Opcional. Endereço do Home Assistant visto pelo servidor do Marmita (ex.: `http://homeassistant.local:8123`), para imprimir etiquetas através do HA. |
-| `ANDROID_CERT_SHA256` | — | Opcional. Impressão digital SHA-256 do certificado da [app Android](#app-android) (várias separadas por vírgulas). Com ela, a app abre em ecrã inteiro, sem a barra do Chrome. |
+| `ANDROID_CERT_SHA256` | Certificado oficial | Opcional. Substitui o certificado da [app Android](#app-android) por uma ou mais impressões digitais SHA-256 separadas por vírgulas. Um valor vazio desativa a associação. |
 | `HA_TOKEN` | — | Opcional. Token de acesso de longa duração do HA (Perfil → Segurança). Fica só no servidor: não vai para o browser, para as cópias de segurança nem para o export. |
 
 A proteção CSRF aceita pedidos cuja origem coincide com o host do pedido (`Host` ou `X-Forwarded-Host`), com o `ORIGIN` ou com o `ALLOWED_ORIGINS`. Pedidos de outros sites são rejeitados com 403. Por isso a mesma instalação funciona em `https://marmita.exemplo.pt`, `http://localhost:4004` e `http://192.168.1.x:4004`.
@@ -148,7 +148,8 @@ Há também uma app Android (`android/`), para instalar por APK. É uma **Truste
 - **Servidor configurável**: na primeira vez, a app pede o endereço (ex.: `https://marmita.exemplo.pt` ou `http://192.168.1.10:4004`) e testa-o com `/health`. Para mudar o endereço depois:
   - carrega sem soltar no ícone → **Mudar servidor**;
   - ou, dentro da app, **Definições → App Android → Mudar servidor**.
-- **Ecrã inteiro**: o Chrome só esconde a barra de endereço se o servidor usar **HTTPS** e confirmar que confia na app. Para isso, define `ANDROID_CERT_SHA256` com a impressão digital do certificado que assinou o APK. O servidor publica-a em `/.well-known/assetlinks.json` (rota pública). Sem isso, ou em `http://`, a app funciona na mesma, mas abre num separador do Chrome com a barra do endereço visível.
+- **Ecrã inteiro**: usa **HTTPS** e garante que `/.well-known/assetlinks.json` está acessível sem autenticação. Desde a versão 1.15.1, o servidor publica a impressão digital do APK oficial por omissão. Não precisas de configurar o Docker. Com HTTP, a barra do Chrome continua visível.
+- **Assinatura própria**: define `ANDROID_CERT_SHA256` com a impressão digital do teu certificado. Se alterares o identificador da app, define também `ANDROID_PACKAGE`. Outros pacotes não herdam o certificado oficial. Para desativar a associação, usa `ANDROID_CERT_SHA256: ""` no Compose.
 - **Verificação**: o servidor deve devolver HTTP 200, o cabeçalho `X-Marmita-Health: 1` e o texto exato `ok` em `/health`, sem redirecionamentos. Em servidores antigos, confirma o endereço antes de escolher **Guardar mesmo assim**.
 - **Obter o APK**: o workflow `Android` guarda o APK nos artefactos e mostra a impressão digital SHA-256 no resumo. Nas tags `v*`, exige a assinatura de release. Se faltar a chave, o workflow falha sem publicar o APK. Nos PRs e na `main` sem chave, gera um APK de debug para testes.
 
