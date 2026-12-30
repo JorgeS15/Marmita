@@ -41,8 +41,8 @@ public class UpdateActivity extends Activity {
 
     static boolean due(Context context) {
         SharedPreferences p = prefs(context);
-        long elapsed = System.currentTimeMillis() - p.getLong("last", 0);
-        return p.getBoolean("enabled", true) && (elapsed < 0 || elapsed >= DAY);
+        return p.getBoolean("enabled", true) && GithubRelease.checkDue(System.currentTimeMillis(),
+                p.getLong("success", 0), p.getLong("last", 0));
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -84,6 +84,7 @@ public class UpdateActivity extends Activity {
                 ui.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     ui.removeCallbacks(timeout);
+                    prefs(this).edit().putLong("success", System.currentTimeMillis()).apply();
                     if (release == null) {
                         if (automatic) leave();
                         else retry(R.string.up_to_date);

@@ -325,6 +325,7 @@ export function exportAll() {
 		items: db().prepare('SELECT * FROM items ORDER BY id').all(),
 		plan_entries: db().prepare('SELECT * FROM plan_entries ORDER BY date, slot, position, id').all(),
 		preparations: db().prepare('SELECT * FROM preparations ORDER BY date, id').all(),
+		prep_outputs: db().prepare('SELECT * FROM prep_outputs ORDER BY id').all(),
 		prep_ingredients: db().prepare('SELECT * FROM prep_ingredients ORDER BY id').all(),
 		ideas: db().prepare('SELECT * FROM ideas ORDER BY id').all(),
 		// Sem as chaves VAPID: com a privada, quem tivesse o ficheiro podia enviar notificações.

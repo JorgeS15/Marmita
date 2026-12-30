@@ -17,7 +17,7 @@ sw.addEventListener('sync', (raw) => {
 	if (event.tag !== 'marmita-edits') return;
 	event.waitUntil((async () => {
 		const state = await change();
-		if (!state?.ops.length) return;
+		if (!state?.ops.length && !state?.refresh) return;
 		const result = await sync(state.owner, true);
 		if (result === 'retry') throw new Error('Sem ligação ao servidor.');
 		for (const client of await sw.clients.matchAll()) client.postMessage('marmita-sync');
@@ -37,7 +37,7 @@ sw.addEventListener('activate', (event) => {
 	event.waitUntil(
 		caches
 			.keys()
-			.then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+			.then((keys) => Promise.all(keys.filter((k) => k.startsWith('marmita-') && k !== CACHE).map((k) => caches.delete(k))))
 			.then(() => sw.clients.claim())
 	);
 });

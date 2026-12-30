@@ -8,6 +8,13 @@ export function project(base) {
 		date: d.date, ...p, otherMeals: (p.otherMeals ?? []).map(m => ({ ...m })), ingredients: p.ingredients ?? []
 	})));
 	const item = id => items.find(i => i.id === id);
+	// A ordem de criação local corresponde à ordem dos futuros IDs no SQLite.
+	const created = new Map(base.ops.map((op, index) => [op.key, index]));
+	const slots = ['pequeno_almoco', 'lanche_manha', 'almoco', 'lanche_tarde', 'jantar'];
+	const compare = (a, b) => String(a.date).localeCompare(String(b.date)) ||
+		slots.indexOf(a.slot) - slots.indexOf(b.slot) ||
+		(typeof a.id === 'number' ? (typeof b.id === 'number' ? a.id - b.id : -1)
+			: typeof b.id === 'number' ? 1 : created.get(a.id) - created.get(b.id));
 	const linked = prep => meals.filter(m => m.prep_id === prep.id).concat(prep.otherMeals);
 	const reserve = (entry, sign) => {
 		const i = item(entry.item_id);
@@ -43,7 +50,7 @@ export function project(base) {
 		output.stored_on = f.stored_on;
 		if (f.best_before) output.best_before = f.best_before;
 		adjust(output, f.units, op.key);
-		for (const m of linked(prep)) {
+		for (const m of linked(prep).sort(compare)) {
 			m.item_id = output.id;
 			m.rev = op.key;
 			if (m.status === 'planned') reserve(m, 1);
@@ -79,7 +86,9 @@ export function project(base) {
 				for (const g of row.ingredients) reserve(g, 1);
 			}
 		}
-		Object.assign(row, op.fields, { rev: op.key, pending: true });
+		const fields = { ...op.fields };
+		if (op.kind === 'item' && op.quantityChanged === false) delete fields.quantity;
+		Object.assign(row, fields, { rev: op.key, pending: true });
 		if (!old) rows.push(row);
 		if (op.kind === 'meal') reserve(row, 1);
 	}

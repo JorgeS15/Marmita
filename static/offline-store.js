@@ -39,7 +39,7 @@ export async function change(update = null) {
 }
 
 export function park(state, store) {
-	if (state?.ops.length) store.put(state, 'pending:' + state.scope);
+	if (state?.ops.length || state?.refresh) store.put(state, 'pending:' + state.scope);
 	return null;
 }
 
@@ -51,16 +51,16 @@ async function install(snapshot, previous) {
 		const store = tx.objectStore('copies');
 		const active = store.get('active');
 		const parked = store.get('pending:' + snapshot.scope);
-		let restored = false;
+		let result = 'changed';
 		parked.onsuccess = () => {
 			if (active.result?.stamp !== previous?.stamp) return;
 			const state = parked.result ?? { ...snapshot, saved: Date.now(), ops: [] };
-			restored = !!parked.result;
+			result = parked.result ? 'restored' : 'installed';
 			state.stamp = crypto.randomUUID();
 			store.put(state, 'active');
 			store.delete('pending:' + snapshot.scope);
 		};
-		tx.oncomplete = () => resolve(restored);
+		tx.oncomplete = () => resolve(result);
 		tx.onabort = () => reject(tx.error);
 	});
 }
@@ -70,7 +70,7 @@ export async function exchange(owner, background = false) {
 	if (state && state.owner !== owner) return 'account';
 	if (state?.conflict) return 'conflict';
 	const pending = !!state?.ops.length;
-	if (background && !pending) return 'ok';
+	if (background && !pending && !state?.refresh) return 'ok';
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 15000);
 	try {
@@ -93,7 +93,9 @@ export async function exchange(owner, background = false) {
 		const snapshot = await response.json();
 		if (snapshot.owner !== owner || !snapshot.scope) return 'account';
 		if (!background && localStorage.getItem('marmita-offline-owner') !== String(owner)) return 'account';
-		if (await install(snapshot, state)) return exchange(owner, background);
+		const result = await install(snapshot, state);
+		if (result === 'restored') return exchange(owner, background);
+		if (result === 'changed') return 'changed';
 		return 'ok';
 	} catch { return 'retry'; }
 	finally { clearTimeout(timer); }
@@ -101,7 +103,18 @@ export async function exchange(owner, background = false) {
 
 // Repetir um envio é seguro, mesmo quando o servidor confirmou mas a resposta se perdeu.
 export async function sync(owner, background = false) {
-	const run = () => exchange(owner, background);
+	const run = async () => {
+		// Uma edição pode chegar durante o pedido. Repetir com a nova fila,
+		// sem recriar uma cópia entretanto apagada nem bloquear outros separadores.
+		for (let attempt = 0; attempt < 3; attempt++) {
+			const result = await exchange(owner, background);
+			if (result !== 'changed') return result;
+			const current = await change();
+			if (current?.owner !== owner) return 'account';
+			if (!current.ops.length && !current.refresh) return 'ok';
+		}
+		return 'retry';
+	};
 	return navigator.locks ? navigator.locks.request('marmita-sync', run) : run();
 }
 

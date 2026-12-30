@@ -85,6 +85,7 @@ function apply(op, user, refs, effects) {
 		}
 		const input = parseItem(form);
 		if (create) return createItem(input, user);
+		if (item && op.quantityChanged === false) input.quantity = item.quantity;
 		if (item && input.quantity < item.quantity && input.quantity < item.planned)
 			throw new Conflict('Já há mais doses reservadas do que o novo stock.', key);
 		updateItem(id, { ...input, notes: item?.notes ?? '' }, user);
@@ -137,7 +138,7 @@ function apply(op, user, refs, effects) {
 				throw new Conflict('O stock de um ingrediente mudou. Revê a preparação.', key);
 			const input = new FormData();
 			input.set('units', String(g.units));
-			return { itemId, units: num(input, 'units', { min: 0.1, max: 999, label: 'Doses' }) };
+			return { line: g.id, itemId, units: num(input, 'units', { min: 0.1, max: 999, label: 'Doses' }) };
 		});
 		if (action === 'complete') {
 			const unmatched = [...previous];
@@ -176,9 +177,13 @@ function apply(op, user, refs, effects) {
 		const prepId = createdId ?? id;
 		// Preservar os registos existentes, incluindo o indicador de descongelação.
 		const remaining = [...previous];
+		const retained = new Set(ingredients.map(g => g.line).filter(Number.isSafeInteger));
 		const extra = new Map();
 		for (const g of ingredients) {
-			const at = remaining.findIndex(old => old.item_id === g.itemId);
+			// As filas anteriores à 1.19.1 não incluem o ID da linha.
+			const at = g.line === null ? -1 : remaining.findIndex(old => old.item_id === g.itemId &&
+				(g.line == null ? !retained.has(old.id) : old.id === g.line));
+			if (g.line != null) check(at >= 0, 'O ingrediente já não pertence à preparação.');
 			const old = at < 0 ? null : remaining.splice(at, 1)[0];
 			extra.set(g.itemId, (extra.get(g.itemId) ?? 0) + g.units - (old?.units ?? 0));
 			if (old) {

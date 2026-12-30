@@ -11,6 +11,16 @@ public class GithubReleaseTest {
             + "ab".repeat(32) + "\",\"browser_download_url\":\"" + GithubRelease.RELEASES
             + "/download/v1.16.0/" + APK + "\"}]}";
 
+    @Test public void retryAfterOfflineLaunch() {
+        long t = 100000000L;
+        assertTrue(GithubRelease.checkDue(t, 0, 0));
+        assertFalse(GithubRelease.checkDue(t + 899999, 0, t));
+        assertTrue(GithubRelease.checkDue(t + 900000, 0, t));
+        assertFalse(GithubRelease.checkDue(t + 900000, t, t));
+        assertTrue(GithubRelease.checkDue(t + 86400000, t, t));
+        assertTrue(GithubRelease.checkDue(t - 1, t, t));
+    }
+
     @Test public void stableUpgradeOnly() throws Exception {
         assertEquals(11600, GithubRelease.parse(RELEASE, 11501).code);
         assertEquals(11010, GithubRelease.versionCode("1.10.10"));

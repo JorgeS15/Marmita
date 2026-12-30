@@ -18,34 +18,45 @@ export function GET({ locals }) {
 	const settings = getSettings();
 	const current = today();
 	const start = weekStartOf(current, settings.weekStartsMonday);
-	const lookup = db().prepare('SELECT revision FROM offline_revisions WHERE kind = ? AND row_id = ?');
+	const inventory = listItems();
 	const entries = listWeek(start);
 	const preparations = listWeekPreparations(start);
 	const ids = preparations.map(p => p.id);
 	const ingredients = listIngredients(ids);
 	const linked = listPrepMeals(ids);
+	const visible = new Set(entries.map(m => m.id));
+	const outside = linked.filter(m => !visible.has(m.id));
+	const lookup = db().prepare('SELECT row_id, revision FROM offline_revisions WHERE kind = ? AND row_id IN (SELECT value FROM json_each(?))');
+	/** @param {string} kind @param {{id:number}[]} rows */
+	const revisions = (kind, rows) => new Map(lookup.all(kind, JSON.stringify(rows.map(r => r.id)))
+		.map(r => [r.row_id, r.revision]));
+	const itemRev = revisions('item', inventory);
+	const mealRev = revisions('meal', [...entries, ...outside]);
+	const prepRev = revisions('prep', preparations);
+	const byPrep = Map.groupBy(ingredients, g => g.prep_id);
+	const byPrepMeals = Map.groupBy(outside, m => m.prep_id);
 	const days = weekDays(start).map((date) => ({
 		date, label: weekdayTitle(date) + ' · ' + dayMonth(date),
 		meals: entries.filter((m) => m.date === date).map((m) => ({
-			id: m.id, rev: lookup.get('meal', m.id)?.revision, date, slot: m.slot, status: m.status, units: m.units,
+			id: m.id, rev: mealRev.get(m.id), date, slot: m.slot, status: m.status, units: m.units,
 			person_id: m.person_id, item_id: m.item_id, prep_id: m.prep_id, deducted: m.deducted,
 			label: slotLabel(m.slot, settings.morningSnack), title: m.title,
 			detail: [m.person_name, doses(m.units), STATUSES.find((s) => s.value === m.status)?.label]
 				.filter(Boolean).join(' · ')
 		})),
 		preparations: preparations.filter((p) => p.date === date).map((p) => ({
-			id: p.id, rev: lookup.get('prep', p.id)?.revision, date, status: p.status,
+			id: p.id, rev: prepRev.get(p.id), date, status: p.status,
 			person_id: p.person_id, memo: p.notes,
-			ingredients: ingredients.filter(g => g.prep_id === p.id).map(g => ({
-				item_id: g.item_id, units: g.units, name: g.name, thawed: g.thawed
+			ingredients: (byPrep.get(p.id) ?? []).map(g => ({
+				id: g.id, item_id: g.item_id, units: g.units, name: g.name, thawed: g.thawed
 			})),
-			otherMeals: linked.filter(m => m.prep_id === p.id && !entries.some(e => e.id === m.id))
-				.map(m => ({ id: m.id, status: m.status, units: m.units, rev: lookup.get('meal', m.id)?.revision })),
+			otherMeals: (byPrepMeals.get(p.id) ?? [])
+				.map(m => ({ id: m.id, date: m.date, slot: m.slot, status: m.status, units: m.units, rev: mealRev.get(m.id) })),
 			label: 'Preparação', title: p.title, detail: p.status === 'done' ? 'Concluída' : 'Planeada'
 		}))
 	}));
-	const items = listItems().map((i) => ({
-		id: i.id, rev: lookup.get('item', i.id)?.revision, category: i.category, place: i.location,
+	const items = inventory.map((i) => ({
+		id: i.id, rev: itemRev.get(i.id), category: i.category, place: i.location,
 		quantity: i.quantity, planned: i.planned, stored_on: i.stored_on, best_before: i.best_before,
 		name: i.name, location: LOCATIONS.find((l) => l.value === i.location)?.label ?? i.location,
 		stock: doses(i.quantity), free: doses(i.free), until: i.best_before

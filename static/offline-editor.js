@@ -87,7 +87,10 @@ function show() {
 				statuses[m.status], m.pending && 'Por enviar'].filter(Boolean).join(' · '));
 			const actions = node(row, 'div');
 			actions.className = 'actions';
-			if (m.status === 'planned') {
+			if (m.item_id && !view.item(m.item_id) && state.consumptions) {
+				node(row, 'small', 'Item indisponível. Reativa o item no inventário e sincroniza para alterar o consumo.');
+				if (m.status === 'planned') button(actions, 'Retirar', () => remove('meal', m));
+			} else if (m.status === 'planned') {
 				if (state.consumptions) {
 					button(actions, 'Consumida', () => mark(m, 'eaten')).className = 'primary';
 					button(actions, 'Não consumida', () => mark(m, 'skipped'));
@@ -180,7 +183,7 @@ function prepare(prep, day) {
 			const qty = node(node(container, 'label', 'Doses do ingrediente'), 'input');
 			qty.value = g?.units ?? 1;
 			qty.inputMode = 'decimal';
-			rows.set(container, { select, qty });
+			rows.set(container, { select, qty, original: g });
 			button(container, 'Remover ingrediente', () => { rows.delete(container); container.remove(); });
 		}
 		if (prep?.status === 'done') {
@@ -193,7 +196,7 @@ function prepare(prep, day) {
 			if (!title.value.trim()) throw Error('Indica o nome da preparação.');
 			if (rows.size > 200) throw Error('Máximo de 200 ingredientes.');
 			const used = new Map();
-			const ingredients = Array.from(rows.values(), ({ select, qty }) => {
+			const ingredients = Array.from(rows.values(), ({ select, qty, original }) => {
 				const i = view.items.find(i => String(i.id) === select.value);
 				if (!i) throw Error('Escolhe um ingrediente disponível.');
 				const units = amount(qty);
@@ -202,7 +205,9 @@ function prepare(prep, day) {
 				if (total > was + Math.max(0, i.quantity - i.planned) + 1e-8)
 					throw Error('Não há doses livres suficientes de ' + i.name + '.');
 				used.set(i.id, total);
-				return { item_id: i.id, units, rev: i.rev, name: i.name };
+				const same = original?.item_id === i.id;
+				return { id: same ? original.id : null, item_id: i.id, units, rev: i.rev, name: i.name,
+					thawed: same ? original.thawed : 0 };
 			});
 			return { action: prep ? 'edit' : 'create', id: prep?.id, rev: prep?.rev, ingredients,
 				linked: prep ? view.linked(prep).map(m => ({ id: m.id, rev: m.rev })) : [],
@@ -308,6 +313,7 @@ function edit(kind, row = null, day = null, picked = null, prep = null) {
 					throw Error('Não há doses livres suficientes.');
 			}
 			await queue(original, { kind, id: row?.id, rev: row?.rev, itemRev: selected?.rev, prepRev: prep?.rev,
+				quantityChanged: item && row ? n !== row.quantity : undefined,
 				action: row ? 'edit' : 'create', fields: f });
 			dialog.close();
 			if (!row && item) el('search').value = '';
@@ -381,10 +387,14 @@ async function resolveConflict(keep) {
 	await change(now => {
 		if (now?.stamp !== original.stamp) return;
 		if (keep) now.ops.find(op => op.key === key).rev = current.rev;
-		else now.ops = now.ops.filter(op => !drop.has(op.key));
+		else {
+			now.ops = now.ops.filter(op => !drop.has(op.key));
+			if (!now.ops.length) now.refresh = true;
+		}
 		delete now.conflict;
 		return now;
 	});
+	void schedule();
 	await load();
 	send();
 }
@@ -395,6 +405,9 @@ async function load() {
 		if (state?.owner !== owner()) state = null;
 	} catch { state = null; }
 	el('controls').hidden = !state;
+	if (state?.ops.length || state?.refresh) {
+		if (notice === 'Sincronizado.') notice = '';
+	}
 	el('notice').textContent = notice;
 	problem();
 	if (!state) {
@@ -406,12 +419,12 @@ async function load() {
 	view = project(state);
 	if (!state.consumptions) el('notice').textContent = 'Sincroniza a cópia com a versão 1.19.0 para editar preparações e confirmar consumos.';
 	el('info').textContent = 'Última cópia: ' + new Date(state.saved).toLocaleString('pt-PT') +
-		(state.ops.length ? ' · Por enviar: ' + state.ops.length : ' · Sem alterações pendentes');
+		(state.refresh && !state.ops.length ? ' · Atualização da cópia pendente' : state.ops.length ? ' · Por enviar: ' + state.ops.length : ' · Sem alterações pendentes');
 	show();
 }
 
 async function send(force = false) {
-	if (sending || dialog.open || !state || state.conflict || (!force && !state.ops.length)) return;
+	if (sending || dialog.open || !state || state.conflict || (!force && !state.ops.length && !state.refresh)) return;
 	sending = true;
 	el('sync').disabled = true;
 	try {

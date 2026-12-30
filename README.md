@@ -145,7 +145,7 @@ Para que o limite de tentativas de login conte o IP real atrás do proxy, define
 
 Há também uma app Android (`android/`), para instalar por APK. É uma **Trusted Web Activity** que abre o teu servidor no motor do Chrome. Partilha a sessão e o modo offline com o navegador.
 
-#### Modo offline (1.19.0)
+#### Modo offline (1.19.1)
 
 Com ligação HTTPS, abre **Definições → Modo offline → Ativar neste dispositivo**. Se já tinhas a consulta offline ativa, abre a Marmita com ligação após a atualização para renovar a cópia. Confirma a data e hora em **Abrir modo offline** antes de sair de casa.
 
@@ -156,7 +156,7 @@ Sem ligação, abre a app ou escolhe **Modo offline** no aviso. Faz as alteraç�
 - **Preparações** — Cria e edita preparações, ajusta ingredientes e doses ou remove uma preparação planeada sem refeições associadas. Ao concluir, podes guardar as doses num único local ou não criar stock. Depois de concluída, podes corrigir o nome, a data, a pessoa e as notas. Para dividir por vários locais ou desfazer a conclusão, usa a versão online.
 - **Consumos** — Marca a refeição como consumida ou não consumida. Ao voltar ao plano, a Marmita repõe apenas as doses que descontou.
 - **Sincronização** — Depois de guardar, confirma o contador **Por enviar**. A app tenta sincronizar ao voltar a ligação, periodicamente enquanto está aberta e ao reabrir. Se o navegador suportar Background Sync, também pode enviar com a app fechada. Podes usar **Sincronizar** a qualquer momento. A fila suporta até 500 operações, com limite de 480 000 bytes.
-- **Conflitos** — O servidor verifica as revisões e as doses livres. Um conflito suspende o lote inteiro. Compara os dois valores antes de escolher qual manter. Descartar uma alteração pode retirar também as que dependem dela. Uma refeição entretanto consumida não pode ser substituída offline.
+- **Conflitos** — O servidor verifica as revisões e as doses livres. Um conflito suspende o lote inteiro. Compara os dois valores antes de escolher qual manter. Descartar uma alteração pode retirar também as que dependem dela. Ao descartar a última alteração, a Marmita atualiza a cópia assim que houver ligação. Para repor uma refeição de um item arquivado, reativa primeiro o item e atualiza a cópia.
 - **Privacidade** — Usa apenas dispositivos pessoais. O navegador guarda os dados no IndexedDB. Se a sessão expirar, volta a entrar na mesma conta para recuperar a fila. Terminar sessão ou desativar apaga a cópia ativa, com confirmação se houver alterações pendentes. Não limpes os dados do navegador antes de confirmar a sincronização. Uma revogação remota não apaga uma cópia num dispositivo desligado.
 
 #### Widget e diagnóstico (1.17.0)
@@ -175,6 +175,8 @@ Sem ligação, abre a app ou escolhe **Modo offline** no aviso. Faz as alteraç�
 #### Atualizar a app
 
 Instala o [APK oficial das Releases](https://github.com/JorgeS15/Marmita/releases/latest) para receber esta funcionalidade a partir da versão 1.16.0. Ao abrir pelo ícone, a app consulta a última versão estável no GitHub, no máximo uma vez por dia. Não envia o endereço do teu servidor. Se a consulta demorar mais de 2,5 segundos ou falhar, a Marmita abre normalmente.
+
+Se uma verificação falhar, a app pode voltar a tentar numa abertura após 15 minutos. Uma verificação bem-sucedida mantém o intervalo diário.
 
 Para verificar manualmente ou desativar a consulta diária, carrega sem soltar no ícone → **Atualizações**. Também podes usar **Definições → App Android → Verificar atualizações da app** com o servidor 1.16.0 ou posterior.
 

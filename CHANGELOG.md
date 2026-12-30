@@ -3,6 +3,21 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.19.1] - 2026-12-30
+
+### Fixed
+
+- A distribuição de doses segue a mesma ordem no dispositivo e no servidor. Mudar apenas o nome de um item preserva o stock real.
+- Descartar o último conflito renova a cópia, mesmo que seja necessário esperar pela rede. As edições feitas durante um envio são sincronizadas antes de confirmar o sucesso.
+- O editor explica como reativar itens arquivados antes de alterar consumos e preserva o estado de descongelação de ingredientes repetidos.
+- A exportação JSON inclui a distribuição das doses por local. A limpeza de caches limita-se às da Marmita.
+- Após falha na consulta ao GitHub, o Android pode voltar a verificar atualizações ao abrir a app passados 15 minutos.
+
+### Changed
+
+- Consulta de revisões em lote e agrupamento de ingredientes e refeições na cópia semanal.
+- Testes de sincronização no Chrome em cada execução do workflow Docker.
+
 ## [1.19.0] - 2026-12-29
 
 ### Added

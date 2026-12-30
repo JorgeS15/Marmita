@@ -15,6 +15,7 @@ import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 final class GithubRelease {
     static final String RELEASES = "https://github.com/JorgeS15/Marmita/releases";
@@ -31,6 +32,11 @@ final class GithubRelease {
         this.url = url;
         this.digest = digest;
         this.size = size;
+    }
+
+    static boolean checkDue(long now, long success, long attempt) {
+        return (success == 0 || now < success || now - success >= TimeUnit.DAYS.toMillis(1))
+                && (attempt == 0 || now < attempt || now - attempt >= TimeUnit.MINUTES.toMillis(15));
     }
 
     // Mesmo cálculo de versionCode que em app/build.gradle.

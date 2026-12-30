@@ -314,6 +314,9 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 			['congelador', 2, null],
 			['frigorifico', 3, '2026-10-15']
 		]);
+		const exported = await (await req('/definicoes/export')).json();
+		const outputs = exported.prep_outputs.filter((/** @type {any} */ o) => o.prep_id === prep.id);
+		expect(outputs.map((/** @type {any} */ o) => [o.item_id, o.units])).toEqual([[items[1].id, 3], [items[0].id, 2]]);
 		const page = await (await req(`/?w=2026-10-11&preparacao=${prep.id}`)).text();
 		expect(page).toContain('frigorífico');
 		expect(page).toContain('Etiquetas para as caixas');
@@ -415,7 +418,7 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 
 		await req('/definicoes'); // gera as chaves VAPID
 		const json = await (await req('/definicoes/export')).json();
-		expect(Object.keys(json)).toEqual(expect.arrayContaining(['items', 'plan_entries', 'preparations', 'prep_ingredients', 'ideas']));
+		expect(Object.keys(json)).toEqual(expect.arrayContaining(['items', 'plan_entries', 'preparations', 'prep_ingredients', 'prep_outputs', 'ideas']));
 		expect(JSON.stringify(json.settings)).not.toContain('vapid');
 	});
 
@@ -484,6 +487,37 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 		expect(stock()).toBe(4);
 		expect(q("SELECT notes FROM preparations WHERE title='Feijoada offline'")[0].notes).toBe('Já está pronta');
 		expect(q("SELECT planned FROM item_stock WHERE name='Feijoada offline'")[0].planned).toBe(0);
+	});
+
+	test('offline: preservar a linha de ingrediente e a quantidade real ao mudar o nome', async () => {
+		const base = await (await req('/api/offline')).json();
+		const send = (/** @type {any[]} */ ops) => fetch(B + '/api/offline', {
+			method: 'POST', headers: { cookie, origin: B, 'content-type': 'application/json' },
+			body: JSON.stringify({ scope: base.scope, ops })
+		});
+		const key = () => crypto.randomUUID();
+		const item = { key: key(), kind: 'item', action: 'create',
+			fields: { name: 'Base dupla', quantity: 3, category: 'outro', location: 'congelador' } };
+		const g = { item_id: item.key, units: 1, rev: item.key };
+		const prep = { key: key(), kind: 'prep', action: 'create', ingredients: [g, g],
+			fields: { date: base.days[0].date, title: 'Teste duplo' } };
+		const first = await (await send([item, prep])).json();
+		const saved = first.days[0].preparations.find((/** @type {any} */ p) => p.title === prep.fields.title);
+		const [a, b] = saved.ingredients;
+		expect(a.id).not.toBe(b.id);
+		const d = new DatabaseSync(join(DATA, 'marmita.db'));
+		try { d.prepare('UPDATE prep_ingredients SET thawed=1 WHERE id=?').run(a.id); }
+		finally { d.close(); }
+		const current = await (await req('/api/offline')).json();
+		const rev = current.days[0].preparations.find((/** @type {any} */ p) => p.id === saved.id).rev;
+		const stock = current.items.find((/** @type {any} */ i) => i.id === a.item_id);
+		const edit = { ...prep, key: key(), id: saved.id, rev, action: 'edit', ingredients: [{ ...b, rev: stock.rev }] };
+		expect((await send([{ ...edit, ingredients: [{ ...b, id: -1, rev: stock.rev }] }])).status).toBe(409);
+		const rename = { ...item, key: key(), id: stock.id, rev: stock.rev, action: 'edit', quantityChanged: false,
+			fields: { ...item.fields, quantity: 7, name: 'Base simples' } };
+		expect((await send([edit, rename])).status).toBe(200);
+		expect(q('SELECT id, thawed FROM prep_ingredients WHERE prep_id=?', saved.id)).toEqual([{ id: b.id, thawed: 0 }]);
+		expect(q('SELECT quantity FROM items WHERE id=?', stock.id)[0].quantity).toBe(3);
 	});
 
 	test('páginas principais respondem sem erros e mostram a versão', async () => {

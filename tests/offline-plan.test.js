@@ -30,3 +30,16 @@ test('refeição consumida antes de concluir desconta da produção e liberta in
 	expect(state.meals[0].deducted).toBe(1.5);
 	expect(prep.status).toBe('planned');
 });
+
+test('desconto parcial por data, período e ID, incluindo outras semanas', () => {
+	const linked = { prep_id: 3, units: 1, status: 'eaten', slot: 'almoco', date: '2026-12-30' };
+	const prep = { id: 3, status: 'planned', ingredients: [],
+		otherMeals: [{ ...linked, id: 8, date: '2026-12-22' }] };
+	const days = [{ meals: [{ ...linked, id: 1, slot: 'jantar' }, { ...linked, id: 4 }, { ...linked, id: 2 }],
+		preparations: [prep] }];
+	const complete = { kind: 'prep', action: 'complete', id: 3, key: 'done',
+		fields: { target: 'stock', name: 'Arroz', units: 2.5, location: 'frigorifico' } };
+	const state = project({ days, items: [], ops: [complete] });
+	expect(state.meals.map(m => m.deducted)).toEqual([0, 0.5, 1]);
+	expect(state.preps[0].otherMeals[0].deducted).toBe(1);
+});

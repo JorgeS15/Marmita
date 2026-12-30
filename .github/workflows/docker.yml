@@ -40,6 +40,9 @@ jobs:
 
       - run: npm test
 
+      - name: Testar edição e sincronização offline no Chrome
+        run: node tests/browser/offline.cjs
+
   image:
     needs: test
     runs-on: ubuntu-latest
