@@ -118,8 +118,10 @@ async function viaHa(canvas, copies) {
 	} catch {
 		throw new Error('Sem ligação ao servidor do Marmita.');
 	}
-	if (res.ok) return;
+	if (res.redirected) throw new Error('Sessão expirada. Entra novamente antes de imprimir.');
 	const body = await res.json().catch(() => null);
+	if (res.ok && body?.ok === true) return;
+	if (res.ok) throw new Error('O servidor não confirmou a impressão. Verifica a etiqueta antes de repetir.');
 	throw new Error(body?.message || `Erro ${res.status} ao imprimir.`);
 }
 

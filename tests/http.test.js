@@ -410,6 +410,19 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 		expect((await req(`/ideias/${idea.id}`)).status).toBe(404);
 	});
 
+	test.each(['meal', 'prep'])('mover ideia longa para %s preserva o texto original', async kind => {
+		const title = 'Longa ' + kind;
+		const body = 'a'.repeat(2400) + 'FIM';
+		await req('/ideias/nova', { title, body });
+		const [idea] = q('SELECT id FROM ideas WHERE title=?', title);
+		const path = '/ideias/' + idea.id + '?/plan';
+		const form = { kind, dates: '2026-10-20', slot: 'almoco', move: 'on' };
+		expect((await action(path, form)).type).toBe('failure');
+		expect(q('SELECT body FROM ideas WHERE id=?', idea.id)[0].body).toBe(body);
+		expect((await action(path, { ...form, move: '' })).type).toBe('success');
+		expect(q('SELECT body FROM ideas WHERE id=?', idea.id)[0].body).toBe(body);
+	});
+
 	test('descarregar a BD e exportar JSON', async () => {
 		const db = await req('/definicoes/backup');
 		expect(db.status).toBe(200);
@@ -420,6 +433,13 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 		const json = await (await req('/definicoes/export')).json();
 		expect(Object.keys(json)).toEqual(expect.arrayContaining(['items', 'plan_entries', 'preparations', 'prep_ingredients', 'prep_outputs', 'ideas']));
 		expect(JSON.stringify(json.settings)).not.toContain('vapid');
+	});
+
+	test('impressão com sessão expirada nunca devolve sucesso do login', async () => {
+		const r = await fetch(B + '/etiquetas/ha', { method: 'POST', headers: { origin: B, 'content-type': 'application/json' }, body: '{}' });
+		expect(r.status).toBe(401);
+		expect(r.redirected).toBe(false);
+		expect((await r.json()).message).toContain('Sessão');
 	});
 
 	test('push: rejeita subscrições com chaves inválidas', async () => {

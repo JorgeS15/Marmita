@@ -241,10 +241,17 @@ function finishPrep(prep) {
 			const fold = s => s.replace(/[A-Z]/g, c => c.toLowerCase());
 			const matches = view.items.filter(i => !none && i.location === location.value && fold(i.name) === fold(name.value.trim()));
 			const output = matches.reduce((last, i) => !last || typeof i.id === 'string' || i.id > last.id ? i : last, null);
+			const partial = prep.ingredients.some(g => {
+				const needed = prep.ingredients.filter(x => x.item_id === g.item_id).reduce((n, x) => n + x.units, 0);
+				return needed > (view.item(g.item_id)?.quantity ?? 0) + 1e-8;
+			});
+			if (partial && !confirm('Faltam ingredientes. Descontar apenas o disponível?')) throw Error('Revê os ingredientes.');
+			const consumed = prep.ingredients.filter(g => g.item_id === output?.id).reduce((n,g) => n + g.units, 0);
+			if (!none && Math.max(0, (output?.quantity ?? 0) - consumed) + amount(qty) > 999 + 1e-8) throw Error('O destino excederia 999 doses.');
 			return { action: 'complete', id: prep.id, rev: prep.rev, itemRev: output?.rev, outputId: output?.id,
 				linked: view.linked(prep).map(m => ({ id: m.id, rev: m.rev })),
 				ingredients: prep.ingredients.map(g => ({ ...g, rev: view.item(g.item_id)?.rev })),
-				fields: { title: prep.title, target: target.value, name: name.value.trim(), category: category.value,
+				fields: { partial: Number(partial), title: prep.title, target: target.value, name: name.value.trim(), category: category.value,
 					location: location.value, units: none ? 0 : amount(qty), stored_on: none ? prep.date : stored.value,
 					best_before: none ? '' : until.value } };
 		};
@@ -293,7 +300,7 @@ function edit(kind, row = null, day = null, picked = null, prep = null) {
 		const amount = String(item ? f.quantity : f.units).trim().replace(',', '.');
 		const n = Number(amount);
 		try {
-			if (!/^\d+(\.\d{1,2})?$/.test(amount) || n < (item ? 0 : 0.1) || n > (item ? 999 : 99))
+			if (!/^\d+(\.\d{1,2})?$/.test(amount) || n < (item ? 0 : 0.1) || n > (item ? Math.max(999, row?.quantity ?? 0) : 99))
 				throw Error('Verifica as doses. Usa até duas casas decimais.');
 			let selected;
 			if (item) {

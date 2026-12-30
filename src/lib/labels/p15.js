@@ -351,11 +351,11 @@ export class P15Printer {
 				() => done(() => reject(new Error('A etiquetadora não confirmou a impressão.'))),
 				RESULT_TIMEOUT_MS
 			);
-			// Se desligar depois de receber tudo, conta como impressa (desliga-se sozinha).
+			// A desconexão não confirma a saída da etiqueta.
 			const prevDisconnect = this.onDisconnect;
 			const onDisconnect = () => {
 				prevDisconnect();
-				done(() => resolve(undefined));
+				done(() => reject(new Error('Ligação interrompida sem confirmação. Verifica a etiqueta antes de repetir.')));
 			};
 			/** @param {NonNullable<ReturnType<typeof parseResponse>>} r */
 			const waiter = (r) => {

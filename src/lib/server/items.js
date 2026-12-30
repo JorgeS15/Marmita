@@ -1,5 +1,6 @@
 import { db, transaction } from './db.js';
 import { ValidationError } from './validate.js';
+import { today } from '$lib/dates.js';
 import { doses } from '$lib/constants.js';
 
 /**
@@ -80,6 +81,8 @@ export function updateItem(id, d, userId) {
 
 /** +1 / −1 (nunca abaixo de 0). @param {number} id @param {number} delta @param {number} userId */
 export function adjustQuantity(id, delta, userId) {
+	if (delta > 0 && (getItem(id)?.quantity ?? 0) + delta > 999)
+		throw new ValidationError('O limite é de 999 doses por item.');
 	const res = db()
 		.prepare(
 			`UPDATE items SET quantity = ROUND(MAX(0, quantity + ?), 2), updated_by = ?, updated_at = datetime('now')
@@ -132,6 +135,12 @@ export function moveDoses(id, d, userId) {
 		if (!src) return null;
 		if (src.location === d.location) throw new ValidationError('Escolhe outro local.');
 		if (d.units > src.quantity + 1e-9) throw new ValidationError(`Só há ${doses(src.quantity)}.`);
+		const reserved = Number(db().prepare(
+			"SELECT coalesce(sum(g.units),0) AS n FROM prep_ingredients g JOIN preparations p ON p.id=g.prep_id WHERE g.item_id=? AND p.status='planned'"
+		).get(id)?.n);
+		if (reserved + d.units > src.quantity + 1e-8)
+			throw new ValidationError('Há doses reservadas como ingredientes. Ajusta primeiro a preparação.');
+		const stored = d.location === 'congelador' ? today() : src.stored_on;
 		const existing = /** @type {{ id: number } | undefined} */ (
 			db()
 				.prepare(`SELECT id FROM items WHERE archived = 0 AND name = ? COLLATE NOCASE AND location = ? ORDER BY id DESC LIMIT 1`)
@@ -140,25 +149,27 @@ export function moveDoses(id, d, userId) {
 		let target;
 		if (existing) {
 			target = existing.id;
+			const dates = mergedDates(target, d.units, stored, d.best_before);
 			db()
 				.prepare(
-					`UPDATE items SET quantity = ROUND(quantity + ?, 2), best_before = COALESCE(?, best_before),
+					`UPDATE items SET quantity = ROUND(quantity + ?, 2), best_before = ?, stored_on = ?,
 					   updated_by = ?, updated_at = datetime('now') WHERE id = ?`
 				)
-				.run(d.units, d.best_before, userId, target);
+				.run(d.units, dates.until, dates.stored, userId, target);
 		} else {
 			const res = db()
 				.prepare(
 					`INSERT INTO items (name, category, location, quantity, stored_on, best_before, notes, created_by, updated_by)
 					 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
 				)
-				.run(src.name, src.category, d.location, d.units, src.stored_on, d.best_before, src.notes, userId, userId);
+				.run(src.name, src.category, d.location, d.units, stored, d.best_before, src.notes, userId, userId);
 			target = Number(res.lastInsertRowid);
 		}
 		db()
 			.prepare(`UPDATE items SET quantity = ROUND(quantity - ?, 2), updated_by = ?, updated_at = datetime('now') WHERE id = ?`)
 			.run(d.units, userId, id);
 
+		db().prepare('UPDATE prep_outputs SET moved=1 WHERE item_id=?').run(id);
 		const latestFirst = d.location === 'congelador';
 		const planned = /** @type {{ id: number, units: number }[]} */ (
 			db()
@@ -176,4 +187,14 @@ export function moveDoses(id, d, userId) {
 		}
 		return target;
 	});
+}
+
+/** @param {number} id @param {number} units @param {string|null} date @param {string|null} expiry */
+export function mergedDates(id, units, date, expiry) {
+	const current = getItem(id);
+	if (!current || current.quantity + units > 999 + 1e-8) throw new ValidationError('O destino excederia 999 doses.');
+	const stored = current.quantity && current.stored_on ? current.stored_on : date;
+	const until = current.quantity && current.best_before && (!expiry || current.best_before < expiry)
+		? current.best_before : expiry;
+	return { stored, until, prior: JSON.stringify([current.stored_on, current.best_before, stored, until]) };
 }

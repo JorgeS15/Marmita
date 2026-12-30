@@ -874,10 +874,13 @@
 						{/if}
 						{#if prepIngredients.length}
 							<p class="muted small" style="margin:0">
-								Desconta do stock: {prepIngredients.map((g) => `${g.name} (${fmtNum(g.units)})`).join(', ')}.
+								Ingredientes previstos: {prepIngredients.map((g) => `${g.name} (${fmtNum(g.units)})`).join(', ')}.
 							</p>
 						{/if}
 						<div class="sheet-actions">
+							{#if prepIngredients.some(g => g.free < 0)}
+								<label class="check"><input type="checkbox" name="partial" value="1" /> Se faltarem ingredientes, descontar apenas o disponível.</label>
+							{/if}
 							<button class="btn primary block">Confirmar preparação</button>
 						</div>
 					</form>
@@ -885,7 +888,7 @@
 			{/if}
 
 			<details class="sub">
-				<summary>⧉ Duplicar</summary>
+				<summary>⧉ Duplicar sem ingredientes nem refeições</summary>
 				<form method="POST" action="?/prepDuplicate" class="stack" use:enhance={submit()}>
 					<input type="hidden" name="w" value={data.start} />
 					<input type="hidden" name="id" value={p.id} />

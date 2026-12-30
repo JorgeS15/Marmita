@@ -1,5 +1,7 @@
 import { db, transaction } from './db.js';
 import { returnStock, takeStock } from './plan.js';
+import { ValidationError } from './validate.js';
+import { mergedDates } from './items.js';
 import { addDays } from '$lib/dates.js';
 
 /**
@@ -130,7 +132,7 @@ const LOCATION_ORDER = ['frigorifico', 'despensa', 'congelador'];
 
 /**
  * @typedef {{ location: string, units: number, best_before: string | null }} PrepOutputInput
- * @typedef {{ id: number, prep_id: number, item_id: number | null, units: number, created: number,
+ * @typedef {{ id: number, prep_id: number, item_id: number | null, units: number, created: number, moved: number, prior_dates: string | null,
  *   name: string | null, location: string | null, stored_on: string | null, best_before: string | null }} PrepOutput
  */
 
@@ -155,7 +157,7 @@ export function listOutputs(prepIds) {
  * As refeições de "Para quando?" ficam com o item de cada local: as mais
  * próximas com o frigorífico (depois a despensa) e as mais distantes com o congelador.
  * @param {number} id
- * @param {{ none?: boolean, outputs: PrepOutputInput[], name: string, category: string,
+ * @param {{ none?: boolean, allowPartial?: boolean, outputs: PrepOutputInput[], name: string, category: string,
  *   stored_on: string, notes: string }} d
  * @param {number} userId
  */
@@ -163,6 +165,9 @@ export function completePreparation(id, d, userId) {
 	return transaction(() => {
 		const prep = getPreparation(id);
 		if (!prep || prep.status === 'done') return false;
+		if (!d.allowPartial && db().prepare(
+			'SELECT 1 FROM prep_ingredients g JOIN items i ON i.id=g.item_id WHERE g.prep_id=? GROUP BY g.item_id HAVING SUM(g.units)>i.quantity+0.00000001'
+		).get(id)) throw new ValidationError('Faltam ingredientes. Confirma o desconto parcial antes de concluir.');
 		consumeIngredients(id);
 		const outputs = d.none ? [] : d.outputs.filter((o) => o.units > 0);
 		outputs.sort((a, b) => LOCATION_ORDER.indexOf(a.location) - LOCATION_ORDER.indexOf(b.location));
@@ -180,14 +185,17 @@ export function completePreparation(id, d, userId) {
 			);
 			let itemId;
 			let created = 0;
+			let prior = null;
 			if (existing) {
 				itemId = existing.id;
+				const dates = mergedDates(itemId, o.units, d.stored_on, o.best_before);
+				prior = dates.prior;
 				db()
 					.prepare(
 						`UPDATE items SET quantity = ROUND(quantity + ?, 2), stored_on = ?,
-						   best_before = COALESCE(?, best_before), updated_by = ?, updated_at = datetime('now') WHERE id = ?`
+						   best_before = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?`
 					)
-					.run(o.units, d.stored_on, o.best_before, userId, itemId);
+					.run(o.units, dates.stored, dates.until, userId, itemId);
 			} else {
 				const res = db()
 					.prepare(
@@ -198,7 +206,7 @@ export function completePreparation(id, d, userId) {
 				itemId = Number(res.lastInsertRowid);
 				created = 1;
 			}
-			db().prepare('INSERT INTO prep_outputs (prep_id, item_id, units, created) VALUES (?, ?, ?, ?)').run(id, itemId, o.units, created);
+			db().prepare('INSERT INTO prep_outputs (prep_id, item_id, units, created, prior_dates) VALUES (?, ?, ?, ?, ?)').run(id, itemId, o.units, created, prior);
 			placed.push({ itemId, left: o.units });
 		}
 
@@ -238,9 +246,9 @@ export function undoPreparation(id, userId) {
 	return transaction(() => {
 		const prep = getPreparation(id);
 		if (!prep || prep.status !== 'done') return false;
-		restoreIngredients(id);
 		for (const o of listOutputs([id])) {
-			if (o.item_id == null) continue;
+			if (o.item_id == null || o.moved)
+				throw new ValidationError('O destino foi removido ou houve uma transferência. Não é possível desfazer sem afetar outras doses.');
 			// Devolve o que as refeições comidas tinham descontado deste item e retira as doses que a preparação lhe somou.
 			const back = /** @type {{ n: number }} */ (
 				db()
@@ -248,8 +256,15 @@ export function undoPreparation(id, userId) {
 					.get(id, o.item_id)
 			).n;
 			returnStock(o.item_id, back);
-			takeStock(o.item_id, o.units);
+			if (takeStock(o.item_id, o.units) < o.units - 1e-8)
+				throw new ValidationError('Faltam doses no destino original. A preparação mantém-se concluída.');
+			if (o.prior_dates) {
+				const [before, expiry, applied, until] = JSON.parse(o.prior_dates);
+				db().prepare('UPDATE items SET stored_on=?, best_before=? WHERE id=? AND stored_on IS ? AND best_before IS ? AND NOT EXISTS (SELECT 1 FROM prep_outputs WHERE item_id=? AND id>?)')
+					.run(before, expiry, o.item_id, applied, until, o.item_id, o.id);
+			}
 		}
+		restoreIngredients(id);
 		db().prepare('UPDATE plan_entries SET item_id = NULL, deducted = 0 WHERE prep_id = ?').run(id);
 		// Os itens criados por esta preparação desaparecem, se nada mais os usar.
 		for (const o of listOutputs([id])) {

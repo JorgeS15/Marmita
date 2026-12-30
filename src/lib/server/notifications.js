@@ -1,5 +1,5 @@
 import { env } from '$env/dynamic/private';
-import { db } from './db.js';
+import { db, transaction } from './db.js';
 import { getRawSetting, getSettings, setSetting } from './settings.js';
 import { generateVapidKeys, sendPush } from './webpush.js';
 import { autoConsume, listPending } from './plan.js';
@@ -187,11 +187,12 @@ const COMPOSERS = {
  * Envia a mensagem para todos os dispositivos da pessoa. Apaga subscrições expiradas.
  * @param {number} userId
  * @param {Message} message
+ * @param {number} [only]
  * @returns {Promise<{ sent: number, failed: number }>}
  */
-export async function sendToUser(userId, message) {
+export async function sendToUser(userId, message, only) {
 	const subs = /** @type {{ id: number, endpoint: string, p256dh: string, auth: string }[]} */ (
-		db().prepare('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?').all(userId)
+		db().prepare('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ? AND (? IS NULL OR id = ?)').all(userId, only ?? null, only ?? null)
 	);
 	let sent = 0;
 	let failed = 0;
@@ -199,10 +200,10 @@ export async function sendToUser(userId, message) {
 		try {
 			const res = await sendPush(sub, message, vapid(), { topic: message.tag });
 			if (res.status === 404 || res.status === 410) {
-				db().prepare('DELETE FROM push_subscriptions WHERE id = ?').run(sub.id);
+				db().prepare('DELETE FROM push_subscriptions WHERE id = ? AND endpoint = ?').run(sub.id, sub.endpoint);
 				failed++;
 			} else if (res.status >= 200 && res.status < 300) {
-				db().prepare(`UPDATE push_subscriptions SET last_success_at = datetime('now') WHERE id = ?`).run(sub.id);
+				db().prepare(`UPDATE push_subscriptions SET last_success_at = datetime('now') WHERE id = ? AND endpoint = ?`).run(sub.id, sub.endpoint);
 				sent++;
 			} else {
 				console.error(`[push] ${res.status} ${new URL(sub.endpoint).host}: ${res.body}`);
@@ -232,15 +233,28 @@ export async function tick() {
 		const prefs = getPrefs(user_id);
 		for (const kind of KINDS) {
 			if (!prefs[kind] || prefs[`${kind}_time`] > hhmm) continue;
-			// Regista primeiro: mesmo que não haja nada para dizer, não volta a verificar hoje.
-			const res = db()
-				.prepare('INSERT OR IGNORE INTO notification_log (user_id, kind, date) VALUES (?, ?, ?)')
-				.run(user_id, kind, now.date);
-			if (!res.changes) continue;
+			const d = db();
+			transaction(() => {
+				const first = d.prepare('INSERT OR IGNORE INTO notification_log (user_id, kind, date) VALUES (?, ?, ?)')
+					.run(user_id, kind, now.date);
+				if (first.changes) d.prepare('INSERT INTO push_attempts(subscription_id,kind,date,retry_at) SELECT id,?,?,0 FROM push_subscriptions WHERE user_id=?')
+					.run(kind, now.date, user_id);
+			});
+			const pending = d.prepare('SELECT a.subscription_id id FROM push_attempts a JOIN push_subscriptions s ON s.id=a.subscription_id WHERE s.user_id=? AND a.kind=? AND a.date=? AND a.attempts<3 AND a.retry_at<=?')
+				.all(user_id, kind, now.date, Date.now());
+			if (!pending.length) continue;
 			const message = COMPOSERS[kind](user_id, now);
-			if (message) await sendToUser(user_id, message);
+			for (const row of pending) {
+				const key = [Number(row.id), kind, now.date];
+				const claimed = d.prepare('UPDATE push_attempts SET attempts=attempts+1,retry_at=? WHERE subscription_id=? AND kind=? AND date=? AND attempts<3 AND retry_at<=?')
+					.run(Date.now() + 300_000, ...key, Date.now());
+				if (!claimed.changes) continue;
+				if (message && (await sendToUser(user_id, message, Number(row.id))).failed) continue;
+				d.prepare('DELETE FROM push_attempts WHERE subscription_id=? AND kind=? AND date=?').run(...key);
+			}
 		}
 	}
+	db().prepare('DELETE FROM push_attempts WHERE date < ?').run(now.date);
 	db().prepare('DELETE FROM notification_log WHERE date < ?').run(addDays(now.date, -7));
 }
 

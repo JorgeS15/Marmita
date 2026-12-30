@@ -3,6 +3,7 @@ import { addEntry, autoConsume, duplicateEntry, listPending, listToThaw, setIngr
 import { getItem, listItems } from '$lib/server/items.js';
 import {
 	addPreparation,
+	getPreparation,
 	addIngredient,
 	completePreparation,
 	listIngredients,
@@ -242,7 +243,23 @@ export const actions = {
 		guard(async () => {
 			const form = await request.formData();
 			const d = parsePrep(form);
-			ensure(updatePreparation(id(form), d, locals.user.id), 'Preparação não encontrada.');
+			const prepId = id(form);
+			const current = getPreparation(prepId);
+			if (!current) throw new ValidationError('Preparação não encontrada.');
+			let base;
+			try { base = JSON.parse(String(form.get('original') || 'null')); }
+			catch { throw new ValidationError('Volta a abrir a preparação.'); }
+			if (!base || base.id !== prepId || base.owner !== locals.user.id)
+				throw new ValidationError('Volta a abrir a preparação na conta original.');
+			// A leitura e a gravação são síncronas, sem ceder a execução entre elas.
+			const patch = { ...d };
+			for (const field of /** @type {const} */ (['title', 'notes', 'date', 'person_id'])) {
+				if (d[field] === base[field]) Object.assign(patch, { [field]: current[field] });
+				else if (current[field] !== base[field] && current[field] !== d[field])
+					throw new ValidationError('Este campo mudou noutro dispositivo. Copia o teu texto e reabre a preparação para comparar.');
+			}
+			ensure(updatePreparation(prepId, patch, locals.user.id), 'Preparação não encontrada.');
+			if (form.get('autosave') === '1') return { saved: true, base: { ...d, id: prepId, owner: locals.user.id } };
 			redirect(303, `/?w=${weekStartOf(d.date, monday())}`);
 		}),
 
@@ -273,6 +290,7 @@ export const actions = {
 						none,
 						outputs,
 						name: text(form, 'name', { required: !none, max: 100, label: 'Nome' }),
+						allowPartial: form.get('partial') === '1',
 						category: oneOf(form, 'category', CATEGORIES.map((c) => c.value), { fallback: 'outro', label: 'Categoria' }),
 						stored_on: /** @type {string} */ (date(form, 'stored_on', { required: !none, label: 'Data' })),
 						notes: text(form, 'item_notes', { max: 1000, label: 'Notas' })

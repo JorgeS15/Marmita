@@ -33,3 +33,18 @@ test('cópia para descarregar', () => {
 	expect(copy.prepare('PRAGMA user_version').get()).toEqual(db().prepare('PRAGMA user_version').get());
 	copy.close();
 });
+
+test('a rotação não conta ficheiros manuais, diretórios ou datas impossíveis', () => {
+	const dir = join(String(process.env.DATA_DIR), 'backups');
+	const original = process.env.BACKUP_KEEP;
+	try {
+		process.env.BACKUP_KEEP = '1';
+		for (const name of ['marmita-manual.db', 'marmita-2026-02-31.db']) writeFileSync(join(dir, name), 'manual');
+		mkdirSync(join(dir, 'marmita-2021-01-01.db'));
+		dailyBackup();
+		expect(listBackups()).toHaveLength(1);
+		expect(listBackups()[0].size).toBeGreaterThan(0);
+		expect(existsSync(join(dir, 'marmita-manual.db'))).toBe(true);
+		expect(existsSync(join(dir, 'marmita-2026-02-31.db'))).toBe(true);
+	} finally { process.env.BACKUP_KEEP = original; }
+});

@@ -208,3 +208,10 @@ describe('perfil Bluetooth alternativo', () => {
 	});
 });
 
+
+test('desligar sem confirmação não prova que a etiqueta saiu', async () => {
+	const printer = new P15Printer(fakeDevice().device);
+	const result = printer.waitResult();
+	printer.onDisconnect();
+	await expect(result.promise).rejects.toThrow(/sem confirmação/);
+});

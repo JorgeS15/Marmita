@@ -91,7 +91,8 @@ export async function handle({ event, resolve }) {
 	const path = event.url.pathname;
 	// O widget valida a sua chave de leitura. A emissão exige uma sessão e a verificação de origem acima.
 	if (path === '/api/widget') return resolve(event);
-	if (path === '/api/offline' && !event.locals.user) return new Response(null, { status: 401 });
+	if (!event.locals.user && ['/api/offline', '/etiquetas/ha', '/definicoes/push'].includes(path))
+		return Response.json({ message: 'Sessão expirada. Entra novamente.' }, { status: 401 });
 	// Pedidos de máquinas, sem sessão nem conta criada: saúde e Digital Asset Links (app Android).
 	if (path === '/health' || path === '/.well-known/assetlinks.json') return resolve(event);
 

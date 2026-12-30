@@ -1,3 +1,4 @@
+import { transaction } from '$lib/server/db.js';
 import { error, redirect } from '@sveltejs/kit';
 import { deleteIdea, getIdea, updateIdea } from '$lib/server/ideas.js';
 import { parseIdea } from '$lib/server/idea-form.js';
@@ -51,32 +52,37 @@ export const actions = {
 			async () => {
 				const ideaIdNum = ideaId(params.id);
 				const form = await request.formData();
-				// Alterações ainda não guardadas no título/texto são guardadas primeiro.
-				if (form.has('title')) updateIdea(ideaIdNum, parseIdea(form), locals.user.id);
-				const idea = getIdea(ideaIdNum);
-				if (!idea) error(404, 'Ideia não encontrada.');
-				const kind = oneOf(form, 'kind', /** @type {const} */ (['meal', 'prep']), { label: 'Tipo' });
-				const dates = [...new Set(form.getAll('dates').map(String))].sort();
-				if (!dates.length) throw new ValidationError('Escolhe pelo menos um dia.');
-				if (dates.length > 31 || !dates.every(isISODate)) throw new ValidationError('Dias inválidos.');
-				let personId = null;
-				if (form.get('person_id')) {
-					personId = id(form, 'person_id');
-					if (!listUsers().some((u) => u.id === personId)) throw new ValidationError('Pessoa inválida.');
-				}
-				const title = idea.title.slice(0, 100);
-				if (kind === 'meal') {
-					const slot = oneOf(form, 'slot', SLOT_VALUES, { label: 'Refeição' });
-					for (const date of dates) {
-						addEntry({ date, slot, item_id: null, title, units: 1, notes: clip(idea.body.replace(/\s+/g, ' ').trim(), 500), person_id: personId }, locals.user.id);
+				const { dates, kind } = transaction(() => {
+					// Alterações ainda não guardadas no título/texto são guardadas primeiro.
+					if (form.has('title')) updateIdea(ideaIdNum, parseIdea(form), locals.user.id);
+					const idea = getIdea(ideaIdNum);
+					if (!idea) error(404, 'Ideia não encontrada.');
+					const kind = oneOf(form, 'kind', /** @type {const} */ (['meal', 'prep']), { label: 'Tipo' });
+					const dates = [...new Set(form.getAll('dates').map(String))].sort();
+					if (!dates.length) throw new ValidationError('Escolhe pelo menos um dia.');
+					if (dates.length > 31 || !dates.every(isISODate)) throw new ValidationError('Dias inválidos.');
+					let personId = null;
+					if (form.get('person_id')) {
+						personId = id(form, 'person_id');
+						if (!listUsers().some((u) => u.id === personId)) throw new ValidationError('Pessoa inválida.');
 					}
-				} else {
-					for (const date of dates) {
-						addPreparation({ date, title, notes: clip(idea.body, 2000), person_id: personId }, locals.user.id);
+					if (form.get('move') && (idea.title.length > 100 || idea.body.length > (kind === 'meal' ? 500 : 2000)))
+						throw new ValidationError('O texto não cabe no calendário. Desmarca «Tirar das ideias» para copiar um resumo e manter o original.');
+					const title = idea.title.slice(0, 100);
+					if (kind === 'meal') {
+						const slot = oneOf(form, 'slot', SLOT_VALUES, { label: 'Refeição' });
+						for (const date of dates) {
+							addEntry({ date, slot, item_id: null, title, units: 1, notes: clip(idea.body, 500), person_id: personId }, locals.user.id);
+						}
+					} else {
+						for (const date of dates) {
+							addPreparation({ date, title, notes: clip(idea.body, 2000), person_id: personId }, locals.user.id);
+						}
 					}
-				}
+					if (form.get('move')) deleteIdea(ideaIdNum);
+					return { dates, kind };
+				});
 				if (form.get('move')) {
-					deleteIdea(ideaIdNum);
 					redirect(303, `/?w=${weekStartOf(dates[0], getSettings().weekStartsMonday)}`);
 				}
 				const what = kind === 'meal' ? 'refeição' : 'preparação';

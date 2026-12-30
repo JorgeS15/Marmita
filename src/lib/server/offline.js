@@ -83,7 +83,7 @@ function apply(op, user, refs, effects) {
 			setArchived(id, true, user);
 			return id;
 		}
-		const input = parseItem(form);
+		const input = parseItem(form, item?.quantity);
 		if (create) return createItem(input, user);
 		if (item && op.quantityChanged === false) input.quantity = item.quantity;
 		if (item && input.quantity < item.quantity && input.quantity < item.planned)
@@ -164,7 +164,7 @@ function apply(op, user, refs, effects) {
 				if ((match?.id ?? null) !== target || (target && revision('item', target) !== expectedRev(refs, op.itemRev, 'item', target)))
 					throw new Conflict('O destino das doses mudou. Confirma o inventário.', key);
 			}
-			check(completePreparation(id, { none, name, category, stored_on: stored, outputs, notes: '' }, user));
+			check(completePreparation(id, { none, name, category, allowPartial: fields.partial === 1, stored_on: stored, outputs, notes: '' }, user));
 			const output = getPreparation(id)?.item_id;
 			if (output) {
 				effects.output = output;

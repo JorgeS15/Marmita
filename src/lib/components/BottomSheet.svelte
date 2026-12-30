@@ -35,6 +35,17 @@
 
 	/** @param {KeyboardEvent} e */
 	function onKeydown(e) {
+		if (e.key === 'Tab' && panel) {
+			const controls = Array.from(panel.querySelectorAll('a[href],button,input,textarea,select,summary,[tabindex]'))
+				.filter((/** @type {HTMLElement} */ node) => node.tabIndex >= 0 && !node.matches(':disabled') && node.getClientRects().length);
+			const first = /** @type {HTMLElement} */ (controls[0] ?? panel);
+			const last = /** @type {HTMLElement} */ (controls.at(-1) ?? panel);
+			const current = document.activeElement;
+			if (!panel.contains(current) || current === panel || current === (e.shiftKey ? first : last)) {
+				e.preventDefault();
+				(e.shiftKey ? last : first).focus();
+			}
+		}
 		if (e.key === 'Escape') {
 			e.preventDefault();
 			close();

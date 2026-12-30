@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
+import { moveDoses, getItem } from '$lib/server/items.js';
 import { db } from '$lib/server/db.js';
 import { addEntry, listToThaw, setStatus } from '$lib/server/plan.js';
 import {
@@ -26,13 +27,14 @@ const prep = (title = 'Caril', date = '2026-10-13') => addPreparation({ date, ti
  * Confirma a preparação. Atalhos: `units` + `location` (um só local), `none` (não pôr no inventário),
  * ou `outputs` com a divisão por local. O nome é o da preparação.
  * @param {number} id
- * @param {{ units?: number, location?: string, none?: boolean, outputs?: { location: string, units: number, best_before?: string | null }[], name?: string }} [d]
+ * @param {{ allowPartial?: boolean, units?: number, location?: string, none?: boolean, outputs?: { location: string, units: number, best_before?: string | null }[], name?: string }} [d]
  */
 const done = (id, d = {}) =>
 	completePreparation(
 		id,
 		{
 			none: d.none,
+			allowPartial: d.allowPartial,
 			outputs: (d.outputs ?? [{ location: d.location ?? 'congelador', units: d.units ?? 4 }]).map((o) => ({ best_before: null, ...o })),
 			name: d.name ?? /** @type {string} */ (getPreparation(id)?.title),
 			category: 'carne',
@@ -236,7 +238,8 @@ describe('ingredientes', () => {
 		const it = item({ name: 'Natas', quantity: 1 });
 		const p = prep('Gratinado');
 		addIngredient(p, it, 3);
-		done(p, { none: true });
+		expect(() => done(p, { none: true })).toThrow(/parcial/);
+		done(p, { none: true, allowPartial: true });
 		expect(stock(it).quantity).toBe(0);
 		undoPreparation(p, u);
 		expect(stock(it).quantity).toBe(1);
@@ -247,7 +250,8 @@ describe('ingredientes', () => {
 		const p = prep('Lasanha');
 		addIngredient(p, it, 1);
 		addIngredient(p, it, 1);
-		done(p, { none: true });
+		expect(() => done(p, { none: true })).toThrow(/parcial/);
+		done(p, { none: true, allowPartial: true });
 		expect(stock(it).quantity).toBe(0);
 		undoPreparation(p, u);
 		expect(stock(it).quantity).toBe(1);
@@ -261,4 +265,40 @@ describe('ingredientes', () => {
 		expect(removeIngredient(listIngredients([p])[0].id, p)).toBe(true);
 		expect(stock(it)).toEqual({ quantity: 2, planned: 0, free: 2 });
 	});
+});
+
+test('uma transferência impede uma anulação ambígua, sem devolver ingredientes', () => {
+	const p = prep('Transferência');
+	const g = item({ name: 'Ingrediente', quantity: 2 });
+	addIngredient(p, g, 2);
+	const move = { units: 1, location: 'frigorifico', best_before: null };
+	expect(() => moveDoses(g, move, u)).toThrow(/reservadas/);
+	done(p, { units: 3 });
+	const source = Number(getPreparation(p)?.item_id);
+	const dest = Number(moveDoses(source, move, u));
+	expect(() => undoPreparation(p, u)).toThrow(/transferência/);
+	expect([source, dest, g].map(i => stock(i).quantity)).toEqual([2, 1, 0]);
+	expect(getPreparation(p)?.status).toBe('done');
+});
+
+test('prazos do stock anterior e reposição das datas após anular', () => {
+	const dates = { stored_on: '2026-10-01', best_before: '2026-10-04' };
+	const i = item({ ...dates, name: 'Datas', quantity: 2 });
+	const p = prep('Datas');
+	for (const expiry of ['2026-10-20', '2026-10-03']) {
+		done(p, { outputs: [{ units: 1, best_before: expiry, location: 'congelador' }] });
+		expect(getItem(i)?.best_before).toBe([expiry, dates.best_before].sort()[0]);
+		undoPreparation(p, u);
+		expect(getItem(i)).toMatchObject({ ...dates, quantity: 2 });
+	}
+});
+
+test('uma produção excessiva é revertida incluindo os ingredientes', () => {
+	const p = prep('Lotado');
+	item({ name: 'Lotado', quantity: 998 });
+	const g = item({ name: 'Farinha' });
+	addIngredient(p, g, 1);
+	expect(() => done(p)).toThrow(/999/);
+	expect(stock(g).quantity).toBe(1);
+	expect(getPreparation(p)?.status).toBe('planned');
 });

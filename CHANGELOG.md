@@ -3,6 +3,22 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.19.2] - 2026-12-30
+
+### Fixed
+
+- A transferência de ideias para o calendário é atómica e impede a eliminação do original se o destino truncar o texto.
+- A gravação online de preparações distingue uma sessão expirada de uma confirmação, permite repetir o envio e protege edições concorrentes.
+- A rotação de backups ignora nomes e datas inválidos. A descarga manual envia o ficheiro em fluxo.
+- Reservas de ingredientes, descontos parciais, prazos, transferências e anulações passam a ter verificações adicionais. A data de congelação de um novo item coincide com a etiqueta. A duplicação indica o que fica de fora.
+- O consumo automático ignora refeições anteriores à ativação antes de limitar os resultados. Ajustes, transferências e produção respeitam o limite de 999 doses e os itens antigos acima do limite continuam editáveis.
+- O Home Assistant e o Bluetooth exigem confirmação da impressão. Os painéis mantêm o foco do teclado e as notificações falhadas voltam a ser tentadas por dispositivo.
+
+### Changed
+
+- Migração automática 013 para metadados de anulação e tentativas de envio. Não reconstrói datas ou transferências anteriores à atualização. Recomenda-se uma cópia da base antes de atualizar e reabrir os separadores após a instalação.
+- Testes de regressão no servidor, no navegador e com notificações e Bluetooth simulados.
+
 ## [1.19.1] - 2026-12-30
 
 ### Fixed

@@ -1,9 +1,10 @@
 import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { env } from '$env/dynamic/private';
 import { db } from './db.js';
-import { today } from '$lib/dates.js';
+import { today, isISODate } from '$lib/dates.js';
 
 const PREFIX = 'marmita-';
 const SUFFIX = '.db';
@@ -37,8 +38,10 @@ function snapshot(file) {
 /** Lista as cópias automáticas, mais recentes primeiro. */
 export function listBackups() {
 	try {
-		return readdirSync(backupDir())
-			.filter((f) => f.startsWith(PREFIX) && f.endsWith(SUFFIX))
+		return readdirSync(backupDir(), { withFileTypes: true })
+			.filter(f => f.isFile())
+			.map(f => f.name)
+			.filter(f => /^marmita-\d{4}-\d{2}-\d{2}\.db$/.test(f) && isISODate(f.slice(PREFIX.length, -SUFFIX.length)))
 			.sort()
 			.reverse()
 			.map((name) => ({ name, size: statSync(join(backupDir(), name)).size }));
@@ -58,7 +61,7 @@ export function dailyBackup() {
 			snapshot(file);
 			console.log(`[backup] cópia criada: ${file}`);
 		}
-		for (const old of listBackups().slice(keep())) rmSync(join(backupDir(), old.name), { force: true });
+		for (const old of listBackups().filter(b => join(backupDir(), b.name) !== file).slice(keep() - 1)) rmSync(join(backupDir(), old.name), { force: true });
 	} catch (err) {
 		console.error('[backup] falhou:', err);
 	}
@@ -75,7 +78,7 @@ export function startBackups() {
 
 /** Cópia acabada de fazer, para descarregar. Devolve o caminho de um ficheiro temporário. */
 export function freshCopy() {
-	const file = join(tmpdir(), `marmita-download-${process.pid}-${Date.now()}.db`);
+	const file = join(tmpdir(), `marmita-download-${randomUUID()}.db`);
 	snapshot(file);
 	return file;
 }

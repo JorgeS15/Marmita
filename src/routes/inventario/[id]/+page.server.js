@@ -27,11 +27,11 @@ export const actions = {
 	save: ({ request, params, locals }) =>
 		guard(async () => {
 			const form = await request.formData();
-			const d = parseItem(form);
+			const id = itemId(params.id);
+			const d = parseItem(form, getItem(id)?.quantity);
 			// Se a quantidade não foi mexida no formulário, mantém a atual (pode ter mudado entretanto,
 			// p.ex. uma refeição marcada como comida enquanto o formulário estava aberto).
-			const original = num(form, 'quantity_original', { max: 999, fallback: -1 });
-			const id = itemId(params.id);
+			const original = num(form, 'quantity_original', { max: Number.MAX_SAFE_INTEGER, fallback: -1 });
 			if (original === d.quantity) d.quantity = getItem(id)?.quantity ?? d.quantity;
 			if (!updateItem(id, d, locals.user.id)) error(404, 'Item não encontrado.');
 			redirect(303, inventoryHref(form.get('voltar')));

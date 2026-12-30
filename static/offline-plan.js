@@ -47,8 +47,9 @@ export function project(base) {
 				location: f.location, quantity: 0, planned: 0 };
 			items.push(output);
 		}
-		output.stored_on = f.stored_on;
-		if (f.best_before) output.best_before = f.best_before;
+		if (!output.quantity || !output.stored_on) output.stored_on = f.stored_on;
+		if (!output.quantity || !output.best_before || (f.best_before && f.best_before < output.best_before))
+			output.best_before = f.best_before || null;
 		adjust(output, f.units, op.key);
 		for (const m of linked(prep).sort(compare)) {
 			m.item_id = output.id;

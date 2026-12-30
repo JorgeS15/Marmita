@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { db } from '$lib/server/db.js';
 import { addEntry } from '$lib/server/plan.js';
-import { moveDoses } from '$lib/server/items.js';
+import { today } from '$lib/dates.js';
+import { adjustQuantity, moveDoses } from '$lib/server/items.js';
 import { item, stock, user } from './helpers.js';
 
 let u = 0;
@@ -26,7 +27,7 @@ describe('mover doses entre locais', () => {
 		expect(db().prepare('SELECT name, location, stored_on FROM items WHERE id = ?').get(to)).toEqual({
 			name: 'Caril',
 			location: 'congelador',
-			stored_on: '2026-11-01'
+			stored_on: today()
 		});
 		expect(stock(src)).toEqual({ quantity: 3, planned: 2, free: 1 });
 		expect(stock(to)).toEqual({ quantity: 2, planned: 2, free: 0 });
@@ -53,4 +54,13 @@ describe('mover doses entre locais', () => {
 		expect(() => moveDoses(src, { units: 1, location: 'frigorifico', best_before: null }, u)).toThrow(/outro local/);
 		expect(moveDoses(999999, { units: 1, location: 'congelador', best_before: null }, u)).toBeNull();
 	});
+});
+
+test('limite de 999 também no ajuste e na transferência', () => {
+	const full = item({ name: 'Cheio', quantity: 999 });
+	const source = item({ name: 'Cheio', location: 'despensa' });
+	expect(() => adjustQuantity(full, 1, u)).toThrow(/999/);
+	expect(() => moveDoses(source, { units: 1, location: 'congelador', best_before: null }, u)).toThrow(/999/);
+	expect(stock(source).quantity).toBe(1);
+	expect(stock(full).quantity).toBe(999);
 });

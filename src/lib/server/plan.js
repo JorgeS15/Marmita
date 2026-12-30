@@ -68,7 +68,7 @@ export function getEntry(id) {
  * @param {{ date: string, hour: number }} now
  * @returns {PlanEntry[]}
  */
-export function listPending(now) {
+export function listPending(now, from = '') {
 	// Slots de hoje cuja hora-limite já passou.
 	const passed = Object.entries(SLOT_DEADLINE_HOUR)
 		.filter(([, hour]) => now.hour >= hour)
@@ -78,8 +78,8 @@ export function listPending(now) {
 		: '';
 	return /** @type {any} */ (
 		db()
-			.prepare(`${SELECT} WHERE p.status = 'planned' AND (p.date < ? ${todayClause}) ${ORDER} LIMIT 100`)
-			.all(now.date, ...(passed.length ? [now.date, ...passed] : []))
+			.prepare(`${SELECT} WHERE p.status = 'planned' AND p.date >= ? AND (p.date < ? ${todayClause}) ${ORDER} LIMIT 100`)
+			.all(from, now.date, ...(passed.length ? [now.date, ...passed] : []))
 	);
 }
 
@@ -134,7 +134,7 @@ export function setIngredientThawed(id, thawed) {
  */
 export function autoConsume(now, from = '') {
 	let n = 0;
-	for (const e of listPending(now)) {
+	for (const e of listPending(now, from)) {
 		if (e.date >= from && setStatus(e.id, 'eaten', null)) n++;
 	}
 	return n;

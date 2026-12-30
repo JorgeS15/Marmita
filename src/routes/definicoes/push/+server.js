@@ -1,3 +1,4 @@
+import { db } from '$lib/server/db.js';
 import { error, json } from '@sveltejs/kit';
 import { removeSubscription, saveSubscription, sendToUser } from '$lib/server/notifications.js';
 
@@ -18,6 +19,13 @@ function validKeys(p256dh, auth) {
  */
 export async function POST({ request, locals, url }) {
 	const userId = /** @type {NonNullable<typeof locals.user>} */ (locals.user).id;
+
+	if (url.searchParams.has('estado')) {
+		const sub = await request.json().catch(() => null);
+		const active = str(sub?.endpoint, 2000) && !!db().prepare('SELECT 1 FROM push_subscriptions WHERE user_id=? AND endpoint=?')
+			.get(userId, sub.endpoint);
+		return json({ active });
+	}
 
 	if (url.searchParams.has('teste')) {
 		const res = await sendToUser(userId, {

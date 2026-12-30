@@ -47,7 +47,12 @@
 			return;
 		}
 		const sub = await (await registration()).pushManager.getSubscription();
-		status = sub ? 'on' : 'off';
+		if (!sub) { status = 'off'; return; }
+		const res = await fetch('/definicoes/push?estado=1', {
+			method: 'POST', headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ endpoint: sub.endpoint })
+		});
+		status = res.ok && (await res.json()).active ? 'on' : 'off';
 	}
 
 	async function enable() {
@@ -68,7 +73,7 @@
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify(sub.toJSON())
 			});
-			if (!res.ok) throw new Error(await res.text());
+			if (!res.ok || !(await res.json()).ok) throw new Error('O servidor não confirmou a subscrição.');
 			status = 'on';
 			feedback = 'Notificações ativadas neste dispositivo.';
 			await invalidateAll();
@@ -85,16 +90,19 @@
 		try {
 			const sub = await (await registration()).pushManager.getSubscription();
 			if (sub) {
-				await fetch('/definicoes/push', {
+				const res = await fetch('/definicoes/push', {
 					method: 'DELETE',
 					headers: { 'content-type': 'application/json' },
 					body: JSON.stringify({ endpoint: sub.endpoint })
 				});
+				if (!res.ok || !(await res.json()).ok) throw Error();
 				await sub.unsubscribe();
 			}
 			status = 'off';
 			feedback = 'Notificações desativadas neste dispositivo.';
 			await invalidateAll();
+		} catch {
+			feedback = 'Não foi possível confirmar a desativação.';
 		} finally {
 			busy = false;
 		}
@@ -115,7 +123,7 @@
 	}
 
 	onMount(() => {
-		refreshState().catch(() => (status = 'unsupported'));
+		refreshState().catch(() => { status = 'off'; feedback = 'Não foi possível consultar a subscrição.'; });
 	});
 </script>
 

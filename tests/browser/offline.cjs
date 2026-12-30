@@ -136,6 +136,44 @@ async function run() {
 		await click('Semana');
 		await p.getByText(/Reativa o item/).first().waitFor();
 		assert.equal(await p.getByText('Voltar ao plano').count(), 0);
+		// A gravação online deve conservar edições de campos diferentes e rejeitar conflitos.
+		await ctx.setOffline(false);
+		const day = data.days[0].date;
+		await post('/?/prepAdd', { date: day, w: day, title: 'Rascunho' });
+		const draft = async () => (await read()).days[0].preparations.find(m => m.status === 'planned');
+		const url = root + '/?w=' + day + '&preparacao=' + (await draft()).id;
+		const open = async () => {
+			const tab = await ctx.newPage();
+			tab.on('pageerror', e => errors.push(e.message));
+			await tab.goto(url);
+			await tab.waitForFunction(() => document.body.style.overflow === 'hidden');
+			return tab;
+		};
+		const first = await open(), second = await open();
+		await second.locator('[role=dialog]').focus();
+		for (const key of ['Shift+Tab', ...Array(24).fill('Tab')]) {
+			await second.keyboard.press(key);
+			assert.ok(await second.evaluate(() => !!document.activeElement.closest('[role=dialog]')));
+		}
+		await first.locator('textarea[name=notes]').fill('Guardar esta nota');
+		await first.locator('.save-status .ok').waitFor();
+		await second.locator('form:has(textarea[name=notes]) input[name=title]').fill('Revisto');
+		await second.locator('.save-status .ok').waitFor();
+		assert.equal((await draft()).memo, 'Guardar esta nota');
+		assert.equal((await draft()).title, 'Revisto');
+		await second.locator('textarea[name=notes]').fill('Concorrente');
+		await second.locator('.save-status .err').waitFor();
+		assert.equal((await draft()).memo, 'Guardar esta nota');
+		const session = await ctx.cookies();
+		await ctx.clearCookies();
+		await first.locator('textarea[name=notes]').fill('Sessão expirada');
+		await first.locator('.save-status .err').waitFor();
+		assert.equal(await first.locator('textarea[name=notes]').inputValue(), 'Sessão expirada');
+		await ctx.addCookies(session);
+		await first.getByText('Tentar guardar novamente').click();
+		await first.locator('.save-status .ok').waitFor();
+		assert.equal((await draft()).memo, 'Sessão expirada');
+		assert.equal((await draft()).title, 'Revisto');
 		assert.deepEqual(errors, []);
 		console.log('OK: conflito, edição concorrente, consumos, reposição, arquivo');
 	} finally {

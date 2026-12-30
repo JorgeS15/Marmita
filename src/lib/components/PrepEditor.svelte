@@ -1,6 +1,7 @@
 <script>
 	import { onDestroy, untrack } from 'svelte';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { deserialize } from '$app/forms';
+	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import PersonPicker from './PersonPicker.svelte';
 	import { weekStartOf } from '$lib/dates.js';
 	import { page } from '$app/state';
@@ -27,58 +28,71 @@
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	let timer;
 	let dirty = false;
+	let saving = false;
+	let closing = false;
+	/** @type {FormData | undefined} */
+	let queued;
+	let login = $state(false);
+	let original = $state(untrack(() => JSON.stringify({
+		id: initial.id, owner: page.data.user?.id, title: initial.title, date: initial.date,
+		notes: initial.notes, person_id: initial.person_id
+	})));
+
+	beforeNavigate(({ cancel }) => {
+		if (status === 'error' && !confirm('Há alterações por guardar. Sair e perder estas alterações?')) cancel();
+	});
 
 	/** @param {boolean} [keepalive] */
 	async function save(keepalive = false) {
 		clearTimeout(timer);
-		if (!form || !dirty) return;
-		const data = new FormData(form);
+		if (!dirty || saving || (!queued && !form)) return;
+		const data = queued ?? new FormData(form);
+		queued = undefined;
+		data.set('original', original);
+		data.set('autosave', '1');
 		if (!String(data.get('title') ?? '').trim()) {
 			status = 'error';
 			message = 'O nome não pode ficar vazio.';
 			return;
 		}
 		dirty = false;
+		login = false;
+		saving = true;
 		status = 'saving';
 		try {
 			const res = await fetch('?/prepUpdate', {
-				method: 'POST',
-				body: data,
-				headers: { 'x-sveltekit-action': 'true' },
+				method: 'POST', body: data, headers: { 'x-sveltekit-action': 'true', accept: 'application/json' },
 				keepalive
 			});
-			const result = await res.json().catch(() => ({}));
-			if (result.type === 'error' || (!res.ok && result.type !== 'failure')) {
-				status = 'error';
-				message = result.error?.message ?? 'Não foi possível guardar.';
-				dirty = true;
-				return;
+			const result = deserialize(await res.text());
+			if (res.redirected || result.type === 'redirect' || res.status === 401) {
+				login = true;
+				throw Error('Sessão expirada. Entra na mesma conta noutro separador e tenta novamente.');
 			}
-			if (result.type === 'failure') {
-				status = 'error';
-				message = String(result.data ?? 'Não foi possível guardar.');
-				try {
-					message = JSON.parse(result.data).at(-1);
-				} catch {
-					/* mensagem genérica */
-				}
-				return;
-			}
-			status = 'saved';
+			if (result.type === 'failure') throw Error(String(result.data?.error ?? 'Não foi possível guardar.'));
+			if (!res.ok || result.type !== 'success' || result.data?.saved !== true || !result.data.base)
+				throw Error('O servidor não confirmou a gravação.');
+			original = JSON.stringify(result.data.base);
+			status = dirty ? 'pending' : 'saved';
 			const date = String(data.get('date'));
 			const monday = !!page.data.settings?.weekStartsMonday;
-			if (!keepalive && weekStartOf(date, monday) !== week) {
-				// Mudou de semana: acompanha a preparação.
-				await goto(`/?w=${weekStartOf(date, monday)}&preparacao=${prep.id}`, { replaceState: true, noScroll: true });
+			if (!dirty && !closing && !keepalive && weekStartOf(date, monday) !== week) {
+				await goto('/?w=' + weekStartOf(date, monday) + '&preparacao=' + prep.id, { replaceState: true, noScroll: true });
 			}
-		} catch {
+		} catch (err) {
 			status = 'error';
-			message = 'Sem ligação: não foi guardado.';
+			message = err instanceof Error ? err.message : 'Não foi possível guardar.';
 			dirty = true;
+		} finally {
+			saving = false;
+			if (status !== 'error' && dirty) void save(closing);
+			else if (closing && status === 'saved') void invalidateAll();
 		}
 	}
 
 	function schedule() {
+		// Preservar a última edição mesmo se o painel fechar durante um pedido.
+		queued = new FormData(form);
 		dirty = true;
 		status = 'pending';
 		clearTimeout(timer);
@@ -102,7 +116,8 @@
 	});
 
 	onDestroy(() => {
-		if (dirty) save(true).then(() => invalidateAll());
+		closing = true;
+		if (dirty && status !== 'error') void save(true);
 		else if (status === 'saved') invalidateAll();
 	});
 </script>
@@ -120,6 +135,7 @@
 		save();
 	}}
 >
+	<input type="hidden" name="original" value={original} />
 	<input type="hidden" name="w" value={week} />
 	<input type="hidden" name="id" value={initial.id} />
 	<label class="field">
@@ -142,6 +158,8 @@
 			<span class="ok">✓ Guardado</span>
 		{:else if status === 'error'}
 			<span class="err">{message}</span>
+			{#if login}<a href="/login" target="_blank" rel="noopener">Iniciar sessão</a>{/if}
+			<button class="btn small" type="submit">Tentar guardar novamente</button>
 		{:else}
 			<span class="muted">As alterações são guardadas automaticamente.</span>
 		{/if}

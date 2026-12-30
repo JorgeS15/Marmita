@@ -194,3 +194,11 @@ describe('semana, pendentes e descongelar', () => {
 		]);
 	});
 });
+
+test.each([99, 100, 101])('consumo automático com %i refeições anteriores à ativação', n => {
+	const day = '2030-01-01';
+	for (let i = 0; i < n; i++) entry({ title: 'Histórico', date: '2010-01-01' });
+	const id = entry({ title: 'Atual', date: day, slot: 'almoco' });
+	expect(autoConsume({ date: day, hour: 16 }, day)).toBe(1);
+	expect(db().prepare('SELECT status FROM plan_entries WHERE id=?').get(id)?.status).toBe('eaten');
+});

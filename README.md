@@ -6,11 +6,11 @@ A aplicação está em português de Portugal e corre no teu servidor Docker. Po
 
 **[Instalar com Docker](#instalação-com-docker-compose)** · **[App Android](#app-android)** · **[Modo offline](#modo-offline)** · **[Atualizar](#atualizar)** · **[Histórico de versões](CHANGELOG.md)**
 
-## Versão 1.19.1
+## Versão 1.19.2
 
-[Release no GitHub](https://github.com/JorgeS15/Marmita/releases/tag/v1.19.1) · [Notas da versão](CHANGELOG.md#1191---2026-12-30) · [Descarregar o APK assinado](https://github.com/JorgeS15/Marmita/releases/download/v1.19.1/marmita-1.19.1-release.apk) · [Imagem Docker](https://github.com/JorgeS15/Marmita/pkgs/container/marmita)
+[Release no GitHub](https://github.com/JorgeS15/Marmita/releases/tag/v1.19.2) · [Notas da versão](CHANGELOG.md#1192---2026-12-30) · [Descarregar o APK assinado](https://github.com/JorgeS15/Marmita/releases/download/v1.19.2/marmita-1.19.2-release.apk) · [Imagem Docker](https://github.com/JorgeS15/Marmita/pkgs/container/marmita)
 
-Esta versão corrige o cálculo do stock ao desfazer consumos offline e a atualização da cópia após resolver conflitos. Também preserva a descongelação de ingredientes repetidos e inclui na exportação JSON as doses guardadas em cada local.
+Esta versão protege o texto das ideias e a gravação de preparações, corrige a rotação de cópias de segurança e reforça a consistência das doses e das datas. Consulta as [notas da versão](CHANGELOG.md) antes de atualizar.
 
 <img width="1279" height="911" alt="Interface da Marmita" src="https://github.com/user-attachments/assets/5cc006cd-7a85-4edc-a3d3-d123dfb27af4" />
 
@@ -29,10 +29,10 @@ Esta versão corrige o cálculo do stock ao desfazer consumos offline e a atuali
 - **Preparações** (o que vai ser cozinhado em cada dia):
   - **Para quando?**: as refeições em que a preparação vai ser comida. Aparecem a cinzento no calendário até ela estar feita.
   - **Ingredientes do inventário**: ficam reservados e são descontados quando a preparação é confirmada.
-  - **Confirmar**: as doses entram no inventário, divididas por local se for preciso (ex.: 3 no frigorífico e 2 no congelador). "Desfazer" repõe tudo.
+  - **Confirmar**: as doses entram no inventário, divididas por local se for preciso (ex.: 3 no frigorífico e 2 no congelador). Ao desfazer, a Marmita verifica se ainda consegue retirar as doses dos destinos originais. Uma transferência pode impedir a anulação.
 - **Consumo**: "Consumido" desconta o stock e "Não consumido" liberta a dose. As refeições que já passaram aparecem em **Por confirmar**. As confirmações podem ser desligadas: nesse caso, as refeições contam como consumidas quando passa a hora.
 - **Tirar do congelador**: na véspera e no próprio dia, um aviso lista o que tem de sair do congelador, incluindo os ingredientes das preparações.
-- **Ideias**: bloco de notas partilhado para receitas e ideias. Uma ideia pode ser copiada ou movida para o calendário, como refeição ou como preparação.
+- **Ideias**: bloco de notas partilhado para receitas e ideias. Uma ideia pode ser copiada ou movida para o calendário. Se exceder os limites do destino, usa **Copiar** para conservar o original e levar um resumo para o calendário.
 - **Notificações push** (opcionais, por pessoa e por dispositivo): tirar do congelador, preparações do dia seguinte, refeições por confirmar e validade a acabar. Cada pessoa escolhe as horas.
 - **Contas**: utilizador e palavra-passe. Todas as pessoas veem e editam os mesmos dados.
 - **Cópias de segurança** diárias automáticas, descarga da base de dados e exportação em JSON.
@@ -73,7 +73,7 @@ docker compose up -d
 
 Estes comandos pressupõem um servidor Linux. Abre [http://localhost:4004](http://localhost:4004) no próprio servidor ou usa o endereço do servidor na tua rede. Para o modo offline no telemóvel, configura [HTTPS](#reverse-proxy-https).
 
-Para fixar a versão, usa `ghcr.io/jorges15/marmita:1.19.1` em vez de `latest`. Se preferires compilar a partir do código, o [docker-compose.yml do repositório](docker-compose.yml) já inclui `build: .`. Nesse caso, executa `docker compose up -d --build` na pasta do projeto.
+Para fixar a versão, usa `ghcr.io/jorges15/marmita:1.19.2` em vez de `latest`. Se preferires compilar a partir do código, o [docker-compose.yml do repositório](docker-compose.yml) já inclui `build: .`. Nesse caso, executa `docker compose up -d --build` na pasta do projeto.
 
 No primeiro acesso aparece o ecrã **Setup** para criar a primeira conta. As outras pessoas adicionam-se depois em **Definições → Pessoas da casa**.
 
@@ -265,7 +265,7 @@ Se compilas a partir do código, atualiza primeiro o código e executa `docker c
 
 **Android e modo offline** — [Atualiza o APK](#atualizar-a-app) separadamente. Depois de atualizar o servidor, abre a Marmita com ligação e escolhe **Definições → Modo offline → Atualizar cópia** em cada dispositivo com o modo offline ativo.
 
-Ao passar da 1.19.0 para a 1.19.1, podes manter a configuração do Docker. Se já tinhas detetado diferenças de stock, confere as quantidades no inventário. A atualização preserva os valores existentes.
+Ao atualizar para a 1.19.2, mantém a configuração do Docker e volta a abrir os separadores antigos. A migração 013 é automática. Se já tinhas detetado diferenças de stock, confere as quantidades no inventário. A atualização preserva os valores existentes.
 
 ---
 
@@ -275,8 +275,8 @@ O workflow [`.github/workflows/docker.yml`](.github/workflows/docker.yml):
 
 - em cada pull request e em cada push, corre primeiro os testes (`npm run check`, `npm run build`, `npm test` e `node tests/browser/offline.cjs` no Chrome); a imagem só é construída se passarem;
 - em cada **pull request** para o `main`, faz o build da imagem (amd64) só para validar, sem a publicar;
-- em cada **push/merge para o `main`**, faz o build para `linux/amd64` e `linux/arm64` e publica `ghcr.io/jorges15/marmita` com as tags `latest`, a versão do `package.json` (ex.: `1.19.1`) e `sha-<commit>`;
-- em cada **tag `v*`** (ex.: `v1.19.1`), publica também as tags `1.19.1` e `1.19`.
+- em cada **push/merge para o `main`**, faz o build para `linux/amd64` e `linux/arm64` e publica `ghcr.io/jorges15/marmita` com as tags `latest`, a versão do `package.json` (ex.: `1.19.2`) e `sha-<commit>`;
+- em cada **tag `v*`** (ex.: `v1.19.2`), publica também as tags `1.19.2` e `1.19`.
 
 Não é preciso configurar segredos, porque o workflow usa o `GITHUB_TOKEN`. Num fork, a imagem é publicada em `ghcr.io/<utilizador>/marmita`. Da primeira vez que é publicada, o pacote no GHCR pode ficar privado: para fazer `docker pull` sem autenticação, torna-o público em *GitHub → Packages → marmita → Package settings → Change visibility*.
 
@@ -332,7 +332,7 @@ src/
 │  ├─ components/           # BottomSheet, ItemPicker, PrepEditor, PersonPicker, DayChips, PushSettings, …
 │  └─ server/
 │     ├─ db.js              # node:sqlite + migrações (PRAGMA user_version)
-│     ├─ migrations/        # 001_init.sql … 012_offline_preparations.sql
+│     ├─ migrations/        # 001_init.sql … 013_consistency.sql
 │     ├─ auth.js            # scrypt, sessões, limite de tentativas
 │     ├─ items.js           # inventário, mover doses entre locais
 │     ├─ plan.js            # calendário; consumido/não consumido/desfazer em transação
@@ -361,9 +361,17 @@ static/offline*             # editor, cálculo de stock e armazenamento local
 android/                    # app Android (Trusted Web Activity, servidor configurável)
 ```
 
-Para adicionar uma migração, cria o ficheiro seguinte em `src/lib/server/migrations/` (ex.: `013_descricao.sql`). É aplicada no arranque seguinte, dentro de uma transação.
+Para adicionar uma migração, cria o ficheiro seguinte em `src/lib/server/migrations/` (ex.: `014_descricao.sql`). É aplicada no arranque seguinte, dentro de uma transação.
 
 ---
+
+## Cuidados com o inventário e a sincronização
+
+- **Edição simultânea** — Campos diferentes podem ser guardados em paralelo. Se duas pessoas mudarem o mesmo campo, conserva o teu texto e reabre a preparação para comparar. Se a sessão expirar, mantém o painel aberto, inicia sessão na mesma conta noutro separador e tenta guardar novamente.
+- **Ingredientes** — As doses reservadas como ingredientes não podem mudar de local até ajustares a reserva. Se o stock for insuficiente, confirma explicitamente o desconto parcial. Duplicar uma preparação copia os dados gerais sem ingredientes nem refeições.
+- **Datas** — Ao juntar doses a stock existente, prevalece o prazo mais próximo. Uma transferência para um novo item no congelador usa a data de congelação. Uma etiqueta de transferência identifica a caixa movida, enquanto a ficha agregada pode incluir caixas mais antigas.
+- **Notificações** — Após um erro de envio, a Marmita repete a tentativa apenas nos dispositivos afetados, até três tentativas no mesmo dia, com pelo menos cinco minutos de intervalo.
+- **Cópias de segurança** — Reserva os nomes `marmita-AAAA-MM-DD.db` em `data/backups/` para as cópias automáticas. Guarda as cópias manuais fora dessa pasta.
 
 ## Decisões de implementação
 
