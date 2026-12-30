@@ -1,12 +1,34 @@
 # Roadmap
 
-Ideias e trabalho em falta, por ordem de prioridade. Nada aqui é uma promessa: serve para decidir o que vem a seguir.
+A versão atual é a [v1.19.1](CHANGELOG.md). As prioridades abaixo são propostas e podem mudar com o feedback de quem usa a Marmita.
 
 Esforço: **P** = pequeno (umas horas) · **M** = médio (1–2 dias) · **G** = grande (vários dias).
 
 ---
 
-## 1. Próximas versões (alto valor, esforço baixo)
+## Proposta para a v1.20.0
+
+A primeira prioridade é o **histórico de movimentos de stock**. Quando o número de doses não bate certo, deve ser possível descobrir o que mudou, quem fez a alteração e se já foi sincronizada.
+
+| Melhoria | O que se pretende |
+|---|---|
+| **Histórico de movimentos de stock** | Consultar por item e local a data, a pessoa, o motivo e as quantidades antes e depois de cada movimento. Um reenvio da mesma operação deve gerar um único registo. |
+| **Centro de sincronização** | Ver a última sincronização bem-sucedida, as alterações por enviar, os erros e os conflitos. Permitir repetir o envio e resolver conflitos no mesmo ecrã. |
+| **Várias semanas offline** | Escolher quantas semanas guardar no dispositivo e navegar entre elas sem rede. Ao renovar a cópia, preservar as alterações pendentes de semanas anteriores. |
+| **Desfazer uma preparação offline** | Reabrir uma preparação concluída, repor os ingredientes efetivamente descontados e reconciliar as doses produzidas com as refeições já consumidas. |
+| **Repartir doses offline** | Ao concluir uma preparação, distribuir as doses por vários locais. Por exemplo, guardar duas no frigorífico e congelar três. Após a sincronização, conferir o total e as reservas em cada local. |
+| **Alertas de stock e validade** | Avisar quando as doses livres descem abaixo de um limite escolhido e permitir ajustar a antecedência dos avisos de validade já existentes. |
+| **Widget Android** | Mostrar quando a app sincronizou pela última vez e se há alterações pendentes no dispositivo. Distinguir essa informação da hora em que o widget consultou as refeições. |
+
+### Como validar
+
+- Concluir uma preparação sem rede, repartir doses por dois locais, confirmar um consumo e desfazer a conclusão. Comparar o stock, as reservas e o histórico antes e depois de sincronizar.
+- Editar semanas diferentes sem rede, fechar a app e voltar a abri-la. Simular uma alteração concorrente noutro dispositivo e verificar que o conflito fica visível até ser resolvido.
+- Confirmar num dispositivo Android que o widget distingue dados desatualizados de uma sincronização concluída, mesmo quando o navegador não permite enviar alterações em segundo plano.
+
+---
+
+## 1. Outras melhorias de baixo esforço
 
 | | Funcionalidade | Porquê | Esforço |
 |---|---|---|---|
@@ -40,8 +62,8 @@ Esforço: **P** = pequeno (umas horas) · **M** = médio (1–2 dias) · **G** =
 | 3.3 | **Unidades além de doses** para ingredientes (g, kg, unidades), sobretudo para preparações | G |
 | 3.4 | **Tempo de descongelar por item** (ex.: carne precisa de 24 h, sopa de 6 h) para o aviso "tirar do congelador" sair na hora certa | P |
 | 3.5 | **Inglês** (i18n), útil agora que o projeto é público | M |
-| 3.6 | **Uso offline com escrita**: marcar consumido/não consumido sem rede e sincronizar depois | G |
-| 3.7 | **Histórico de alterações** (quem mudou o quê) com "desfazer" | M |
+| 3.6 | ~~**Confirmar consumos offline**~~ — disponível desde a v1.19.0, com sincronização automática e reposição das doses ao voltar ao plano. | ✓ |
+| 3.7 | **Histórico geral com opção de desfazer** — alargar o histórico proposto para o stock a outras alterações, como a edição do calendário e das ideias. | M |
 | 3.8 | ~~**Código QR** nas etiquetas~~: feito na v1.14.0 (abre o item ao ler com o telemóvel). | ✓ |
 
 ---
@@ -51,7 +73,7 @@ Esforço: **P** = pequeno (umas horas) · **M** = médio (1–2 dias) · **G** =
 | | Tarefa | Porquê | Esforço |
 |---|---|---|---|
 | 4.1 | **Dividir `src/routes/+page.svelte`** (≈1700 linhas) em componentes: semana, painel da refeição, painel da preparação, confirmar preparação | Mais fácil de manter e de testar; reduz o risco de regressões nos painéis. | M |
-| 4.2 | **Testes de interface no CI** (Playwright): adicionar, consumir, preparação dividida, arrastar, telemóvel | Os testes atuais cobrem o servidor; os bugs de interface (painéis, autosave) só eram apanhados à mão. | M |
+| 4.2 | **Alargar os testes de interface no CI** a preparações divididas por local, arrastar refeições e utilização em ecrãs móveis. | Desde a v1.19.1, o [teste no navegador](tests/browser/offline.cjs) já cobre conflitos, sincronização, consumos e arquivo. | M |
 | 4.3 | **ESLint + Prettier** no CI | Estilo consistente para contribuições externas. | P |
 | 4.4 | **Dependabot/Renovate** e **CodeQL** | Manter dependências e imagem base atualizadas; análise de segurança automática. | P |
 | 4.5 | **`CONTRIBUTING.md`** e modelos de issue/PR | Repositório público. | P |
