@@ -1,12 +1,18 @@
 # Marmita
 
-Planeador de refeições caseiro: um **inventário** do que está congelado ou guardado e um **calendário semanal** onde se distribuem essas refeições pelos dias.
-É self-hosted em Docker, usa-se como PWA (no telemóvel ou no computador) e é partilhado por todas as pessoas da casa.
+A Marmita ajuda a planear as refeições da casa e a saber quantas doses há no congelador, no frigorífico e na despensa. Toda a família partilha o mesmo inventário e calendário semanal. Cada pessoa tem a sua conta.
 
-A interface está em português de Portugal.
+A aplicação está em português de Portugal e corre no teu servidor Docker. Podes usá-la no navegador, instalá-la como PWA ou usar a app Android.
 
-<img width="1279" height="911" alt="image" src="https://github.com/user-attachments/assets/5cc006cd-7a85-4edc-a3d3-d123dfb27af4" />
+**[Instalar com Docker](#instalação-com-docker-compose)** · **[App Android](#app-android)** · **[Modo offline](#modo-offline)** · **[Atualizar](#atualizar)** · **[Histórico de versões](CHANGELOG.md)**
 
+## Versão 1.19.1
+
+[Release no GitHub](https://github.com/JorgeS15/Marmita/releases/tag/v1.19.1) · [Notas da versão](CHANGELOG.md#1191---2026-12-30) · [Descarregar o APK assinado](https://github.com/JorgeS15/Marmita/releases/download/v1.19.1/marmita-1.19.1-release.apk) · [Imagem Docker](https://github.com/JorgeS15/Marmita/pkgs/container/marmita)
+
+Esta versão corrige o cálculo do stock ao desfazer consumos offline e a atualização da cópia após resolver conflitos. Também preserva a descongelação de ingredientes repetidos e inclui na exportação JSON as doses guardadas em cada local.
+
+<img width="1279" height="911" alt="Interface da Marmita" src="https://github.com/user-attachments/assets/5cc006cd-7a85-4edc-a3d3-d123dfb27af4" />
 
 ## Funcionalidades
 
@@ -30,6 +36,8 @@ A interface está em português de Portugal.
 - **Notificações push** (opcionais, por pessoa e por dispositivo): tirar do congelador, preparações do dia seguinte, refeições por confirmar e validade a acabar. Cada pessoa escolhe as horas.
 - **Contas**: utilizador e palavra-passe. Todas as pessoas veem e editam os mesmos dados.
 - **Cópias de segurança** diárias automáticas, descarga da base de dados e exportação em JSON.
+- **Modo offline** para editar o inventário, planear refeições, concluir preparações e confirmar consumos. As alterações sincronizam quando a ligação regressa.
+- **App Android** com widget das refeições de hoje, diagnóstico de ligação e atualizações pelo GitHub.
 - **PWA** instalável, com tema claro e escuro.
 
 O que está planeado a seguir está no [ROADMAP](ROADMAP.md).
@@ -40,12 +48,12 @@ Stack: SvelteKit 2 + Svelte 5, `@sveltejs/adapter-node` e SQLite através do mó
 
 ## Instalação com Docker Compose
 
-A imagem está publicada para `linux/amd64` e `linux/arm64` (Raspberry Pi incluído).
+A imagem está disponível para `linux/amd64` e `linux/arm64`. Para usar a imagem publicada, guarda o exemplo abaixo como `compose.yaml` numa pasta nova. Substitui o exemplo de `ORIGIN` pelo endereço público da Marmita ou remove essa linha se estiveres a testar na rede local.
 
 ```yaml
 services:
   marmita:
-    image: ghcr.io/jorges15/marmita:latest   # ou: build: .
+    image: ghcr.io/jorges15/marmita:latest
     container_name: marmita
     restart: unless-stopped
     ports:
@@ -58,11 +66,14 @@ services:
 ```
 
 ```sh
-mkdir -p data && sudo chown 1000:1000 data   # o container corre como o utilizador "node" (uid 1000)
-docker compose up -d                          # usa a imagem publicada
-# ou, a partir do código:
-docker compose up -d --build
+mkdir -p data
+sudo chown 1000:1000 data
+docker compose up -d
 ```
+
+Estes comandos pressupõem um servidor Linux. Abre [http://localhost:4004](http://localhost:4004) no próprio servidor ou usa o endereço do servidor na tua rede. Para o modo offline no telemóvel, configura [HTTPS](#reverse-proxy-https).
+
+Para fixar a versão, usa `ghcr.io/jorges15/marmita:1.19.1` em vez de `latest`. Se preferires compilar a partir do código, o [docker-compose.yml do repositório](docker-compose.yml) já inclui `build: .`. Nesse caso, executa `docker compose up -d --build` na pasta do projeto.
 
 No primeiro acesso aparece o ecrã **Setup** para criar a primeira conta. As outras pessoas adicionam-se depois em **Definições → Pessoas da casa**.
 
@@ -80,6 +91,7 @@ No primeiro acesso aparece o ecrã **Setup** para criar a primeira conta. As out
 | `BACKUP_KEEP` | `14` | Número de cópias diárias da base de dados guardadas em `data/backups/` (`0` desliga). |
 | `VAPID_SUBJECT` | `ORIGIN` (ou `mailto:marmita@example.com`) | Opcional. Contacto enviado aos serviços de push (Google, Apple, Mozilla). |
 | `HA_URL` | — | Opcional. Endereço do Home Assistant visto pelo servidor do Marmita (ex.: `http://homeassistant.local:8123`), para imprimir etiquetas através do HA. |
+| `ANDROID_PACKAGE` | `io.github.jorges15.marmita` | Identificador da app para a associação ao domínio. Só precisas de o alterar se usares um pacote próprio. |
 | `ANDROID_CERT_SHA256` | Certificado oficial | Opcional. Substitui o certificado da [app Android](#app-android) por uma ou mais impressões digitais SHA-256 separadas por vírgulas. Um valor vazio desativa a associação. |
 | `HA_TOKEN` | — | Opcional. Token de acesso de longa duração do HA (Perfil → Segurança). Fica só no servidor: não vai para o browser, para as cópias de segurança nem para o export. |
 
@@ -143,23 +155,13 @@ Para que o limite de tentativas de login conte o IP real atrás do proxy, define
 
 ### App Android
 
-Há também uma app Android (`android/`), para instalar por APK. É uma **Trusted Web Activity** que abre o teu servidor no motor do Chrome. Partilha a sessão e o modo offline com o navegador.
+1. Descarrega o ficheiro `marmita-…-release.apk` da [última versão estável](https://github.com/JorgeS15/Marmita/releases/latest) e instala-o no Android.
+2. Abre a app e introduz o endereço do teu servidor, por exemplo `https://marmita.exemplo.pt`.
+3. Inicia sessão e, se quiseres trabalhar sem rede, ativa o [modo offline](#modo-offline) neste dispositivo.
 
-#### Modo offline (1.19.1)
+A app usa uma **Trusted Web Activity** para abrir a Marmita no navegador compatível do Android. Partilha a sessão e a cópia offline com esse navegador. O APK oficial já é reconhecido pelo servidor. Só precisas de configurar a assinatura se compilares o teu próprio APK.
 
-Com ligação HTTPS, abre **Definições → Modo offline → Ativar neste dispositivo**. Se já tinhas a consulta offline ativa, abre a Marmita com ligação após a atualização para renovar a cópia. Confirma a data e hora em **Abrir modo offline** antes de sair de casa.
-
-Sem ligação, abre a app ou escolhe **Modo offline** no aviso. Faz as alterações nesse ecrã. Os formulários normais continuam a precisar do servidor.
-
-- **Inventário** — Cria, edita ou arquiva itens sem reservas. Podes alterar o nome, a categoria, o local, as doses e as datas. As notas existentes ficam no servidor.
-- **Semana** — Planeia nos sete dias da cópia guardada, com texto livre, itens do inventário ou preparações. Podes mudar a pessoa, as doses, o dia e a refeição, ou retirar uma refeição planeada. Para trocar o item associado, retira e volta a planear.
-- **Preparações** — Cria e edita preparações, ajusta ingredientes e doses ou remove uma preparação planeada sem refeições associadas. Ao concluir, podes guardar as doses num único local ou não criar stock. Depois de concluída, podes corrigir o nome, a data, a pessoa e as notas. Para dividir por vários locais ou desfazer a conclusão, usa a versão online.
-- **Consumos** — Marca a refeição como consumida ou não consumida. Ao voltar ao plano, a Marmita repõe apenas as doses que descontou.
-- **Sincronização** — Depois de guardar, confirma o contador **Por enviar**. A app tenta sincronizar ao voltar a ligação, periodicamente enquanto está aberta e ao reabrir. Se o navegador suportar Background Sync, também pode enviar com a app fechada. Podes usar **Sincronizar** a qualquer momento. A fila suporta até 500 operações, com limite de 480 000 bytes.
-- **Conflitos** — O servidor verifica as revisões e as doses livres. Um conflito suspende o lote inteiro. Compara os dois valores antes de escolher qual manter. Descartar uma alteração pode retirar também as que dependem dela. Ao descartar a última alteração, a Marmita atualiza a cópia assim que houver ligação. Para repor uma refeição de um item arquivado, reativa primeiro o item e atualiza a cópia.
-- **Privacidade** — Usa apenas dispositivos pessoais. O navegador guarda os dados no IndexedDB. Se a sessão expirar, volta a entrar na mesma conta para recuperar a fila. Terminar sessão ou desativar apaga a cópia ativa, com confirmação se houver alterações pendentes. Não limpes os dados do navegador antes de confirmar a sincronização. Uma revogação remota não apaga uma cópia num dispositivo desligado.
-
-#### Widget e diagnóstico (1.17.0)
+#### Widget e diagnóstico
 
 - **Widget Android** — Adiciona **Marmita · Refeições de hoje** ao ecrã inicial. Em **Definições → Widget Android**, gera e copia a chave. Abre a configuração do widget, confirma o servidor HTTPS guardado e cola a chave. A chave permite apenas ler as refeições de hoje. Gerar outra, revogar ou terminar a sessão invalida-a. A app pede atualizações a cada 30 minutos, sujeitas à gestão de bateria do Android. Toca em ↻ para atualizar. Sem rede, mantém a última leitura datada. A chave e os dados ficam fora das cópias de segurança Android.
 - **Diagnóstico** — Carrega sem soltar no ícone → **Mudar servidor → Diagnosticar ligação**. Podes testar um endereço sem o guardar. O teste verifica a resposta de `/health` e, com HTTPS, compara a assinatura instalada com `/.well-known/assetlinks.json`. A decisão final de esconder a barra é do navegador.
@@ -174,9 +176,9 @@ Sem ligação, abre a app ou escolhe **Modo offline** no aviso. Faz as alteraç�
 
 #### Atualizar a app
 
-Instala o [APK oficial das Releases](https://github.com/JorgeS15/Marmita/releases/latest) para receber esta funcionalidade a partir da versão 1.16.0. Ao abrir pelo ícone, a app consulta a última versão estável no GitHub, no máximo uma vez por dia. Não envia o endereço do teu servidor. Se a consulta demorar mais de 2,5 segundos ou falhar, a Marmita abre normalmente.
+Desde a versão 1.16.0, a app pode procurar atualizações no GitHub quando a abres pelo ícone. A consulta ao GitHub não inclui o endereço do teu servidor. Após uma consulta bem-sucedida, a próxima verificação automática ocorre numa abertura passadas pelo menos 24 horas.
 
-Se uma verificação falhar, a app pode voltar a tentar numa abertura após 15 minutos. Uma verificação bem-sucedida mantém o intervalo diário.
+Se a consulta falhar ou demorar mais de 2,5 segundos, a Marmita abre normalmente. A partir da versão 1.19.1, pode voltar a tentar numa abertura após 15 minutos.
 
 Para verificar manualmente ou desativar a consulta diária, carrega sem soltar no ícone → **Atualizações**. Também podes usar **Definições → App Android → Verificar atualizações da app** com o servidor 1.16.0 ou posterior.
 
@@ -195,6 +197,30 @@ Em **Settings → Secrets and variables → Actions**, cria `ANDROID_KEYSTORE` (
 
 Para compilar localmente, usa o Android Studio (abrir `android/`) ou `gradle assembleDebug` dentro de `android/`, com o Android SDK instalado.
 
+### Modo offline
+
+O modo offline funciona no navegador, na PWA e na app Android. Ativa-o em cada dispositivo pessoal onde pretendes guardar uma cópia.
+
+1. Com ligação HTTPS, abre **Definições → Modo offline → Ativar neste dispositivo**. Se já estiver ativo, escolhe **Atualizar cópia**.
+2. Toca em **Abrir modo offline** e confirma a data da última cópia antes de sair de casa.
+3. Sem rede, abre a Marmita ou escolhe **Modo offline** no aviso. Faz as alterações nesse ecrã. Os formulários normais precisam de ligação.
+
+| Área | O que podes fazer sem rede |
+|---|---|
+| Inventário | Criar e editar itens, ajustar doses e datas, arquivar itens sem reservas. As notas existentes ficam no servidor. |
+| Semana | Planear nos sete dias guardados, com texto livre, itens ou preparações. Podes mudar a pessoa, as doses, o dia e a refeição. Para trocar o item associado, retira a entrada e volta a planear. |
+| Preparações | Criar e editar preparações, ajustar ingredientes e remover preparações planeadas sem refeições associadas. Ao concluir, guarda as doses num único local ou escolhe não criar stock. |
+| Preparações concluídas | Corrigir o nome, a data, a pessoa e as notas. Para dividir a produção por vários locais ou desfazer a conclusão, usa a versão online. |
+| Consumos | Escolher **Consumida**, **Não consumida** ou **Voltar ao plano**. A reposição devolve apenas as doses descontadas. Se o item estiver arquivado, reativa-o online e atualiza a cópia. |
+
+#### Sincronização e conflitos
+
+O contador **Por enviar** indica quantas alterações aguardam confirmação. A Marmita tenta enviá-las ao recuperar a ligação, periodicamente enquanto está aberta e ao reabrir. Se o navegador suportar Background Sync, também pode enviar com a app fechada. Para forçar uma tentativa, escolhe **Sincronizar** no editor offline. A fila suporta até 500 operações, com um limite de 480 000 bytes.
+
+Se outro dispositivo tiver alterado os mesmos dados, a Marmita suspende o lote inteiro. Abre **Resolver** e lê o aviso. Quando houver duas versões disponíveis, compara-as antes de escolher qual manter. Descartar uma alteração pode remover as que dependem dela. Ao descartar a última, a Marmita pede uma cópia atualizada. Se aparecer **Atualização da cópia pendente**, volta a ligar-te antes de confiar nas quantidades apresentadas.
+
+> **Antes de apagar dados ou terminar sessão**, confirma que aparece **Sem alterações pendentes**. A cópia e a fila ficam no navegador, em IndexedDB. Se a sessão expirar, volta a entrar na mesma conta para recuperar a fila. Terminar sessão ou desativar o modo offline apaga a cópia ativa, com confirmação se houver alterações pendentes. Uma revogação remota não apaga uma cópia num dispositivo desligado.
+
 ### Notificações
 
 Em **Definições → Notificações**, cada pessoa ativa as notificações em cada um dos seus dispositivos e escolhe que tipos quer receber e a que horas.
@@ -206,11 +232,11 @@ Em **Definições → Notificações**, cada pessoa ativa as notificações em c
 
 ### Cópias de segurança
 
-Os dados estão todos em `data/marmita.db`.
+O servidor guarda os dados sincronizados em `data/marmita.db`. As alterações ainda por enviar só existem no dispositivo onde foram feitas.
 
 - **Automáticas**: a app faz uma cópia por dia em `data/backups/marmita-AAAA-MM-DD.db` e guarda as últimas 14 (`BACKUP_KEEP`).
 - **Manual**: em **Definições → Dados → Descarregar base de dados** obténs uma cópia completa e consistente, feita na hora.
-- **Exportar JSON** (no mesmo sítio) dá uma versão legível dos dados, mas não serve para repor.
+- **Exportar JSON** (no mesmo sítio) inclui os dados legíveis e a distribuição das doses por local em `prep_outputs`. Para repor a instalação, usa uma cópia da base de dados.
 
 Para **repor** uma cópia:
 
@@ -227,11 +253,19 @@ Para levar as cópias para fora do servidor, basta copiar a pasta `data/backups/
 
 ### Atualizar
 
+**Servidor Docker** — Antes de atualizar, sincroniza os dispositivos e guarda uma [cópia de segurança](#cópias-de-segurança). Se usas uma versão fixa, altera a tag no Compose para a versão pretendida. Com a imagem publicada, executa na pasta do ficheiro Compose os seguintes comandos.
+
 ```sh
-docker compose pull && docker compose up -d
+docker compose pull marmita
+docker compose up -d marmita
+docker compose ps marmita
 ```
 
-As migrações da base de dados são aplicadas automaticamente no arranque.
+Se compilas a partir do código, atualiza primeiro o código e executa `docker compose up -d --build marmita`. As migrações da base de dados são automáticas. Confirma a versão no rodapé da Marmita.
+
+**Android e modo offline** — [Atualiza o APK](#atualizar-a-app) separadamente. Depois de atualizar o servidor, abre a Marmita com ligação e escolhe **Definições → Modo offline → Atualizar cópia** em cada dispositivo com o modo offline ativo.
+
+Ao passar da 1.19.0 para a 1.19.1, podes manter a configuração do Docker. Se já tinhas detetado diferenças de stock, confere as quantidades no inventário. A atualização preserva os valores existentes.
 
 ---
 
@@ -239,10 +273,10 @@ As migrações da base de dados são aplicadas automaticamente no arranque.
 
 O workflow [`.github/workflows/docker.yml`](.github/workflows/docker.yml):
 
-- em cada pull request e em cada push, corre primeiro os testes (`npm run check`, `npm run build`, `npm test`); a imagem só é construída se passarem;
+- em cada pull request e em cada push, corre primeiro os testes (`npm run check`, `npm run build`, `npm test` e `node tests/browser/offline.cjs` no Chrome); a imagem só é construída se passarem;
 - em cada **pull request** para o `main`, faz o build da imagem (amd64) só para validar, sem a publicar;
-- em cada **push/merge para o `main`**, faz o build para `linux/amd64` e `linux/arm64` e publica `ghcr.io/jorges15/marmita` com as tags `latest`, a versão do `package.json` (ex.: `1.13.1`) e `sha-<commit>`;
-- em cada **tag `v*`** (ex.: `v1.13.1`), publica também as tags `1.13.1` e `1.13`.
+- em cada **push/merge para o `main`**, faz o build para `linux/amd64` e `linux/arm64` e publica `ghcr.io/jorges15/marmita` com as tags `latest`, a versão do `package.json` (ex.: `1.19.1`) e `sha-<commit>`;
+- em cada **tag `v*`** (ex.: `v1.19.1`), publica também as tags `1.19.1` e `1.19`.
 
 Não é preciso configurar segredos, porque o workflow usa o `GITHUB_TOKEN`. Num fork, a imagem é publicada em `ghcr.io/<utilizador>/marmita`. Da primeira vez que é publicada, o pacote no GHCR pode ficar privado: para fazer `docker pull` sem autenticação, torna-o público em *GitHub → Packages → marmita → Package settings → Change visibility*.
 
@@ -264,14 +298,18 @@ A versão aparece no rodapé de todas as páginas da app, no login e em Definiç
 Requer Node.js ≥ 22.13 (recomendado: 24).
 
 ```sh
-npm install
+npm ci
 npm run dev        # http://localhost:4004 (dados em ./data)
 npm run check      # verificação de tipos (JSDoc) com svelte-check
 npm run build && npm start   # http://localhost:4004
-npm run build && npm test    # testes (vitest)
+npm run build && npm test    # testes Vitest
+node tests/browser/offline.cjs  # após o build, com Edge no Windows ou Chrome nos restantes sistemas
 ```
 
-Os testes ficam em `tests/`, cada ficheiro com uma base de dados temporária:
+Os testes ficam em `tests/`. Os que usam o servidor criam bases de dados temporárias.
+
+- `offline-plan` verifica as reservas, o desconto parcial e a ordem de consumo das doses.
+- `browser/offline.cjs` simula a perda de rede, conflitos, alterações durante a sincronização, consumos e arquivo. Usa o Playwright Core e um navegador instalado na máquina.
 
 - `plan`, `preparations`, `items`: contas do stock (planear, consumir, meias doses, duplicar, preparações divididas por local, ingredientes, mover doses, desfazer);
 - `auth`, `validate`, `webpush`, `backup`: palavras-passe e sessões, validação de formulários e datas, cifra das notificações (RFC 8291/8292) e cópias de segurança;
@@ -294,11 +332,12 @@ src/
 │  ├─ components/           # BottomSheet, ItemPicker, PrepEditor, PersonPicker, DayChips, PushSettings, …
 │  └─ server/
 │     ├─ db.js              # node:sqlite + migrações (PRAGMA user_version)
-│     ├─ migrations/        # 001_init.sql … 009_saidas_preparacao.sql
+│     ├─ migrations/        # 001_init.sql … 012_offline_preparations.sql
 │     ├─ auth.js            # scrypt, sessões, limite de tentativas
 │     ├─ items.js           # inventário, mover doses entre locais
 │     ├─ plan.js            # calendário; consumido/não consumido/desfazer em transação
 │     ├─ preparations.js    # preparações, ingredientes, confirmar/desfazer por local
+│     ├─ offline.js         # operações em lote, revisões e recibos de sincronização
 │     ├─ ideas.js           # ideias
 │     ├─ settings.js        # definições da casa
 │     ├─ notifications.js   # notificações e agendamento (a cada minuto)
@@ -308,6 +347,8 @@ src/
 │     └─ backup.js          # cópias diárias (VACUUM INTO)
 └─ routes/
    ├─ +page.*               # Semana (?w=AAAA-MM-DD; painéis no URL)
+   ├─ api/offline/          # cópia semanal e sincronização
+   ├─ api/widget/           # refeições de hoje
    ├─ inventario/           # lista, novo, [id], [id]/etiqueta
    ├─ etiquetas/            # etiqueta livre; ha/ (imprimir e estado pelo Home Assistant)
    ├─ i/[id]                # endereço curto do código QR → /inventario/[id]
@@ -316,10 +357,11 @@ src/
    ├─ login/ setup/ logout/
    ├─ .well-known/assetlinks.json  # Digital Asset Links da app Android (ANDROID_CERT_SHA256)
    └─ health/               # GET → "ok" (healthcheck do Docker)
+static/offline*             # editor, cálculo de stock e armazenamento local
 android/                    # app Android (Trusted Web Activity, servidor configurável)
 ```
 
-Para adicionar uma migração, cria o ficheiro seguinte em `src/lib/server/migrations/` (ex.: `010_descricao.sql`). É aplicada no arranque seguinte, dentro de uma transação.
+Para adicionar uma migração, cria o ficheiro seguinte em `src/lib/server/migrations/` (ex.: `013_descricao.sql`). É aplicada no arranque seguinte, dentro de uma transação.
 
 ---
 
