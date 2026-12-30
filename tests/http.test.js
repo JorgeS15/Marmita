@@ -431,6 +431,61 @@ describe.skipIf(!existsSync(BUILD))('servidor (build)', () => {
 		expect((await sub(pub, Buffer.alloc(16, 2).toString('base64url'))).status).toBe(200);
 	});
 
+	test('offline: editar preparação, reservar ingredientes, concluir e consumir sem duplicar', async () => {
+		const snapshot = await (await req('/api/offline')).json();
+		const send = (/** @type {any[]} */ ops) => fetch(B + '/api/offline', {
+			method: 'POST', headers: { cookie, origin: B, 'content-type': 'application/json' },
+			body: JSON.stringify({ scope: snapshot.scope, ops })
+		});
+		const key = () => crypto.randomUUID();
+		const date = snapshot.days[2].date;
+		const source = { key: key(), kind: 'item', action: 'create',
+			fields: { name: 'Feijão seco', quantity: 3, category: 'outro', location: 'despensa' } };
+		const ingredient = { item_id: source.key, units: 1, rev: source.key };
+		const prep = { key: key(), kind: 'prep', action: 'create', ingredients: [ingredient],
+			fields: { date, title: 'Feijão', person_id: snapshot.owner, memo: 'Demolhar' } };
+		const meal = { key: key(), kind: 'meal', action: 'create', prepRev: prep.key,
+			fields: { date, slot: 'jantar', units: 1.5, prep_id: prep.key } };
+		const edit = { ...prep, key: key(), id: prep.key, rev: prep.key, action: 'edit',
+			linked: [{ id: meal.key, rev: meal.key }],
+			fields: { ...prep.fields, title: 'Feijoada offline' }, ingredients: [{ ...ingredient, units: 0.5 }] };
+		const wrongLink = { ...edit, linked: [{ id: meal.key, rev: 'antiga' }] };
+		expect((await send([source, prep, meal, wrongLink])).status).toBe(409);
+		expect(q("SELECT id FROM items WHERE name='Feijão seco'")).toHaveLength(0);
+		const initial = [source, prep, meal, edit];
+		const first = await send(initial);
+		expect(first.status).toBe(200);
+		const copy = await first.json();
+		const saved = copy.days[2].preparations.find((/** @type {any} */ p) => p.title === 'Feijoada offline');
+		expect(saved.memo).toBe('Demolhar');
+		expect(saved.ingredients[0].units).toBe(0.5);
+		expect(q("SELECT planned FROM item_stock WHERE name='Feijão seco'")[0].planned).toBe(0.5);
+		const done = { key: key(), kind: 'prep', action: 'complete', rev: edit.key, id: prep.key,
+			fields: { target: 'stock', location: 'frigorifico', category: 'carne', units: 4, name: 'Feijoada offline', stored_on: date },
+			ingredients: edit.ingredients, linked: [{ id: meal.key, rev: edit.key }] };
+		const eat = { key: key(), kind: 'meal', action: 'status', id: meal.key, rev: done.key, itemRev: done.key,
+			fields: { status: 'eaten' } };
+		const batch = [...initial, done, eat];
+		expect((await send(batch)).status).toBe(200);
+		expect((await send(batch)).status).toBe(200);
+		const stock = () => q("SELECT quantity FROM items WHERE name='Feijoada offline'")[0].quantity;
+		expect(stock()).toBe(2.5);
+		expect(q("SELECT quantity FROM items WHERE name='Feijão seco'")[0].quantity).toBe(2.5);
+		expect((await send([...initial, { ...edit, key: key(), rev: edit.key }])).status).toBe(409);
+		const stale = { ...eat, key: key(), fields: { status: 'skipped' } };
+		expect((await send([...batch, stale])).status).toBe(409);
+		expect(stock()).toBe(2.5);
+		const undo = { ...eat, key: key(), rev: eat.key, itemRev: eat.key, fields: { status: 'planned' } };
+		const skip = { ...undo, key: key(), rev: undo.key, fields: { status: 'skipped' } };
+		expect((await send([...batch, undo, skip])).status).toBe(200);
+		expect(stock()).toBe(4);
+		const note = { ...edit, key: key(), rev: done.key, ingredients: [], fields: { ...edit.fields, memo: 'Já está pronta' } };
+		expect((await send([...batch, undo, skip, note])).status).toBe(200);
+		expect(stock()).toBe(4);
+		expect(q("SELECT notes FROM preparations WHERE title='Feijoada offline'")[0].notes).toBe('Já está pronta');
+		expect(q("SELECT planned FROM item_stock WHERE name='Feijoada offline'")[0].planned).toBe(0);
+	});
+
 	test('páginas principais respondem sem erros e mostram a versão', async () => {
 		const { version } = JSON.parse(await (await import('node:fs/promises')).readFile(join(import.meta.dirname, '..', 'package.json'), 'utf8'));
 		for (const p of ['/', '/inventario', '/inventario/novo', '/ideias', '/ideias/nova', '/definicoes']) {

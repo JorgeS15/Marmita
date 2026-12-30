@@ -46,7 +46,7 @@
 
 <section class="card stack">
 	<h2>Modo offline</h2>
-	<p class="muted small">Guarda a semana e o inventário neste navegador. Podes editar sem rede. A Marmita envia as alterações quando a ligação regressar. Usa apenas num dispositivo pessoal.</p>
+	<p class="muted small">Sem rede, podes editar o inventário e as preparações, planear refeições e confirmar consumos. A Marmita guarda os dados neste navegador e envia as alterações quando a ligação regressar. Usa apenas num dispositivo pessoal.</p>
 	{#if supported}
 		<button class="btn" disabled={busy} onclick={save}>{busy ? 'A guardar…' : active ? 'Atualizar cópia' : 'Ativar neste dispositivo'}</button>
 		{#if active}

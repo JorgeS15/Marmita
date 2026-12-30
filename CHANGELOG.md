@@ -3,6 +3,14 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.19.0] - 2026-12-29
+
+### Added
+
+- Criação, edição e conclusão de preparações sem rede, com reserva de ingredientes e associação a refeições.
+- Confirmação de consumos offline e regresso ao plano com reposição das doses descontadas.
+- Sincronização automática destas operações com deteção de conflitos e proteção contra descontos repetidos.
+
 ## [1.18.0] - 2026-12-29
 
 ### Added

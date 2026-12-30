@@ -1,4 +1,5 @@
 import { change, sync, schedule } from './offline-store.js';
+import { project } from './offline-plan.js';
 
 const el = id => document.getElementById(id);
 const main = document.querySelector('main');
@@ -24,32 +25,26 @@ function button(parent, text, click) {
 	return b;
 }
 
-// A base é imutável. Aplicar a fila à cópia permite recuperar após fechar o navegador.
-function project(base) {
-	const items = base.items.map(i => ({ ...i, location: i.place }));
-	const meals = base.days.flatMap(d => d.meals.map(m => ({ ...m })));
-	const item = id => items.find(i => i.id === id);
-	const reserve = (meal, sign) => {
-		const i = item(meal.item_id);
-		if (i) i.planned = Math.round((i.planned + sign * meal.units) * 100) / 100;
-	};
-	for (const op of base.ops) {
-		const rows = op.kind === 'item' ? items : meals;
-		const old = rows.find(row => row.id === op.id);
-		if (old && op.kind === 'meal') reserve(old, -1);
-		if (op.action === 'remove') {
-			if (old) rows.splice(rows.indexOf(old), 1);
-			continue;
-		}
-		const row = old ?? { id: op.key, planned: 0, status: 'planned' };
-		Object.assign(row, op.fields, { rev: op.key, pending: true });
-		if (!old) rows.push(row);
-		if (op.kind === 'meal') reserve(row, 1);
-	}
-	for (const meal of meals) {
-		if (item(meal.item_id)) meal.title = item(meal.item_id).name;
-	}
-	return { items, meals, item };
+const statuses = { planned: 'Planeada', eaten: 'Consumida', skipped: 'Não consumida' };
+
+function showPreparation(card, prep) {
+	const row = node(card, 'article');
+	node(row, 'small', 'Preparação · ' + (prep.status === 'done' ? 'Concluída' : prep.status ? 'Planeada' : prep.detail));
+	node(row, 'b', prep.title);
+	if (!prep.id) return;
+	const person = state.people.find(p => p.id === prep.person_id);
+	if (person) node(row, 'small', person.name);
+	if (prep.memo) node(row, 'small', prep.memo);
+	for (const g of prep.ingredients)
+		node(row, 'small', (view.item(g.item_id)?.name ?? g.name) + ' · ' + doses(g.units));
+	if (prep.pending) node(row, 'small', 'Por enviar');
+	const actions = node(row, 'div');
+	actions.className = 'actions';
+	button(actions, 'Editar preparação', () => prepare(prep));
+	if (prep.status !== 'planned') return;
+	button(actions, 'Concluir', () => finishPrep(prep));
+	button(actions, 'Planear', () => edit('meal', null, prep.date, null, prep));
+	if (!view.linked(prep).length) button(actions, 'Retirar', () => remove('prep', prep));
 }
 
 function show() {
@@ -82,20 +77,30 @@ function show() {
 		node(card, 'h2', day.label);
 		const order = m => state.slots.findIndex(s => s.value === m.slot);
 		const meals = view.meals.filter(m => m.date === day.date).sort((a, b) => order(a) - order(b));
-		if (!meals.length && !day.preparations.length) node(card, 'small', 'Sem refeições planeadas');
-		for (const m of meals.concat(day.preparations)) {
+		const preparations = view.preps.filter(p => p.date === day.date || (!p.id && day.preparations.includes(p)));
+		if (!meals.length && !preparations.length) node(card, 'small', 'Sem refeições planeadas');
+		for (const m of meals) {
 			const row = node(card, 'article');
 			node(row, 'small', m.slot ? label(state.slots, m.slot) : m.label);
 			node(row, 'b', m.title);
-			if (m.status !== 'planned') { node(row, 'small', m.detail); continue; }
 			node(row, 'small', [state.people.find(p => p.id === m.person_id)?.name, doses(m.units),
-				m.pending ? 'Por enviar' : 'Planeada'].filter(Boolean).join(' · '));
+				statuses[m.status], m.pending && 'Por enviar'].filter(Boolean).join(' · '));
 			const actions = node(row, 'div');
 			actions.className = 'actions';
-			button(actions, 'Editar', () => edit('meal', m));
-			button(actions, 'Retirar', () => remove('meal', m));
+			if (m.status === 'planned') {
+				if (state.consumptions) {
+					button(actions, 'Consumida', () => mark(m, 'eaten')).className = 'primary';
+					button(actions, 'Não consumida', () => mark(m, 'skipped'));
+				}
+				button(actions, 'Editar', () => edit('meal', m));
+				button(actions, 'Retirar', () => remove('meal', m));
+			} else if (state.consumptions) button(actions, 'Voltar ao plano', () => mark(m, 'planned'));
 		}
-		button(card, '+ Refeição', () => edit('meal', null, day.date));
+		for (const prep of preparations) showPreparation(card, prep);
+		const add = node(card, 'div');
+		add.className = 'actions';
+		button(add, '+ Refeição', () => edit('meal', null, day.date));
+		if (state.consumptions) button(add, '+ Preparação', () => prepare(null, day.date));
 	}
 }
 
@@ -113,7 +118,135 @@ function field(name, title, value, options = null, type = 'text') {
 	return control;
 }
 
-function edit(kind, row = null, day = null, picked = null) {
+async function mark(meal, status) {
+	if (state.conflict) { el('problem').scrollIntoView(); return; }
+	const item = view.item(meal.item_id);
+	if (status === 'eaten' && item && item.quantity < meal.units &&
+		!confirm('Só há ' + doses(item.quantity) + ' em stock. Confirmar e descontar apenas o disponível?')) return;
+	try {
+		await queue(state, { kind: 'meal', id: meal.id, rev: meal.rev, action: 'status',
+			itemRev: item?.rev, fields: { status, title: meal.title } });
+		await load();
+		send();
+	} catch (error) { el('notice').textContent = error.message; }
+}
+
+function amount(input) {
+	const raw = input.value.trim().replace(',', '.');
+	if (!/^\d+(\.\d{1,2})?$/.test(raw) || +raw < 0.1 || +raw > 999)
+		throw Error('Indica entre 0,1 e 999 doses, com até duas casas decimais.');
+	return +raw;
+}
+
+function prepDialog(title, build) {
+	if (state.conflict) { el('problem').scrollIntoView(); return; }
+	const original = state;
+	el('fields').replaceChildren();
+	el('error').textContent = '';
+	el('heading').textContent = title;
+	const read = build();
+	el('form').onsubmit = async event => {
+		event.preventDefault();
+		try {
+			await queue(original, { kind: 'prep', ...read() });
+			dialog.close();
+			await load();
+			send();
+		} catch (error) { el('error').textContent = error.message; }
+	};
+	dialog.showModal();
+}
+
+function prepare(prep, day) {
+	prepDialog(prep ? 'Editar preparação' : 'Nova preparação', () => {
+		const title = field('title', 'Preparação', prep?.title);
+		const date = field('date', 'Dia', prep?.date ?? day, state.days.map(d => ({ value: d.date, label: d.label })));
+		const person = field('person_id', 'Pessoa', prep?.person_id ?? '', [{ label: 'Todos', value: '' },
+			...state.people.map(p => ({ label: p.name, value: p.id }))]);
+		const memo = node(node(el('fields'), 'label', 'Notas'), 'textarea');
+		memo.name = 'memo';
+		memo.maxLength = 2000;
+		memo.value = prep?.memo ?? '';
+		const list = node(el('fields'), 'div');
+		const rows = new Map();
+		function add(g) {
+			const container = node(list, 'article');
+			const select = node(node(container, 'label', 'Ingrediente'), 'select');
+			for (const i of view.items) {
+				const name = i.name + ' · ' + label(state.locations, i.location) + ' · ' + doses(i.quantity - i.planned) + ' livres';
+				node(select, 'option', name).value = i.id;
+			}
+			if (g) select.value = g.item_id;
+			const qty = node(node(container, 'label', 'Doses do ingrediente'), 'input');
+			qty.value = g?.units ?? 1;
+			qty.inputMode = 'decimal';
+			rows.set(container, { select, qty });
+			button(container, 'Remover ingrediente', () => { rows.delete(container); container.remove(); });
+		}
+		if (prep?.status === 'done') {
+			node(list, 'small', 'Preparação concluída. A edição não altera as doses nem os ingredientes já descontados.');
+		} else {
+			for (const g of prep?.ingredients ?? []) add(g);
+			if (view.items.length) button(el('fields'), '+ Ingrediente', () => add());
+		}
+		return () => {
+			if (!title.value.trim()) throw Error('Indica o nome da preparação.');
+			if (rows.size > 200) throw Error('Máximo de 200 ingredientes.');
+			const used = new Map();
+			const ingredients = Array.from(rows.values(), ({ select, qty }) => {
+				const i = view.items.find(i => String(i.id) === select.value);
+				if (!i) throw Error('Escolhe um ingrediente disponível.');
+				const units = amount(qty);
+				const was = (prep?.ingredients ?? []).filter(g => g.item_id === i.id).reduce((n,g) => n + g.units, 0);
+				const total = (used.get(i.id) ?? 0) + units;
+				if (total > was + Math.max(0, i.quantity - i.planned) + 1e-8)
+					throw Error('Não há doses livres suficientes de ' + i.name + '.');
+				used.set(i.id, total);
+				return { item_id: i.id, units, rev: i.rev, name: i.name };
+			});
+			return { action: prep ? 'edit' : 'create', id: prep?.id, rev: prep?.rev, ingredients,
+				linked: prep ? view.linked(prep).map(m => ({ id: m.id, rev: m.rev })) : [],
+				fields: { date: date.value, title: title.value.trim(), person_id: Number(person.value) || null, memo: memo.value.trim() } };
+		};
+	});
+}
+
+function finishPrep(prep) {
+	prepDialog('Concluir preparação', () => {
+		node(el('fields'), 'p', prep.title + ' · Os ingredientes serão descontados. Para dividir por vários locais, usa a app com ligação.');
+		const target = field('target', 'Destino', 'stock', [
+			{ value: 'stock', label: 'Guardar no inventário' }, { value: 'none', label: 'Sem entrada no inventário' }
+		]);
+		const name = field('name', 'Nome', prep.title);
+		const category = field('category', 'Categoria', 'outro', state.categories);
+		const location = field('location', 'Local', 'frigorifico', state.locations);
+		const qty = field('units', 'Doses preparadas', 1);
+		qty.inputMode = 'decimal';
+		const stored = field('stored_on', 'Data', prep.date, null, 'date');
+		stored.required = true;
+		const until = field('best_before', 'Consumir até', '', null, 'date');
+		target.onchange = () => {
+			for (const input of [name, category, location, qty, stored, until])
+				input.disabled = input.parentElement.hidden = target.value === 'none';
+		};
+		return () => {
+			const none = target.value === 'none';
+			if (!none && !name.value.trim()) throw Error('Indica o nome.');
+			// A colação NOCASE do SQLite só ignora diferenças maiúscula/minúscula em ASCII.
+			const fold = s => s.replace(/[A-Z]/g, c => c.toLowerCase());
+			const matches = view.items.filter(i => !none && i.location === location.value && fold(i.name) === fold(name.value.trim()));
+			const output = matches.reduce((last, i) => !last || typeof i.id === 'string' || i.id > last.id ? i : last, null);
+			return { action: 'complete', id: prep.id, rev: prep.rev, itemRev: output?.rev, outputId: output?.id,
+				linked: view.linked(prep).map(m => ({ id: m.id, rev: m.rev })),
+				ingredients: prep.ingredients.map(g => ({ ...g, rev: view.item(g.item_id)?.rev })),
+				fields: { title: prep.title, target: target.value, name: name.value.trim(), category: category.value,
+					location: location.value, units: none ? 0 : amount(qty), stored_on: none ? prep.date : stored.value,
+					best_before: none ? '' : until.value } };
+		};
+	});
+}
+
+function edit(kind, row = null, day = null, picked = null, prep = null) {
 	if (state.conflict) { el('problem').scrollIntoView(); return; }
 	const original = state;
 	el('fields').replaceChildren();
@@ -134,14 +267,14 @@ function edit(kind, row = null, day = null, picked = null) {
 			[{ label: 'Texto livre', value: '' }, ...view.items.map(i => ({
 				value: i.id, label: i.name + ' · ' + label(state.locations, i.location) + ' · ' + doses(i.quantity - i.planned)
 			}))]);
-		if (row) {
+		if (row || prep) {
 			choice.disabled = true;
 			choice.parentElement.hidden = true;
-			if (row.item_id || row.prep_id) node(el('fields'), 'b', row.title);
+			if (prep || row.item_id || row.prep_id) node(el('fields'), 'b', prep?.title ?? row.title);
 		}
 		const title = field('title', 'O que vais comer?', row?.title);
 		choice.onchange = () => {
-			title.disabled = !!(choice.value || row?.item_id || row?.prep_id);
+			title.disabled = !!(choice.value || row?.item_id || row?.prep_id || prep);
 			title.parentElement.hidden = title.disabled;
 		};
 		choice.onchange();
@@ -168,12 +301,13 @@ function edit(kind, row = null, day = null, picked = null) {
 				selected = view.item(f.item_id);
 				f.units = n;
 				f.person_id = Number(f.person_id) || null;
-				f.title = selected?.name ?? (row?.prep_id ? row.title : f.title?.trim());
+				f.prep_id = prep?.id ?? row?.prep_id ?? null;
+				f.title = prep?.title ?? selected?.name ?? (row?.prep_id ? row.title : f.title?.trim());
 				if (!f.title && !row?.item_id) throw Error('Indica a refeição.');
 				if (selected && n > (row?.units ?? 0) && n - (row?.units ?? 0) > selected.quantity - selected.planned + 1e-8)
 					throw Error('Não há doses livres suficientes.');
 			}
-			await queue(original, { kind, id: row?.id, rev: row?.rev, itemRev: selected?.rev,
+			await queue(original, { kind, id: row?.id, rev: row?.rev, itemRev: selected?.rev, prepRev: prep?.rev,
 				action: row ? 'edit' : 'create', fields: f });
 			dialog.close();
 			if (!row && item) el('search').value = '';
@@ -209,7 +343,7 @@ async function remove(kind, row) {
 }
 
 function describe(fields) {
-	return [fields.name || fields.title, fields.date, label(state.slots, fields.slot),
+	return [fields.name || fields.title, statuses[fields.status], fields.date, label(state.slots, fields.slot),
 		label(state.locations, fields.location), label(state.categories, fields.category),
 		fields.best_before, fields.stored_on, state.people.find(p => p.id === fields.person_id)?.name,
 		fields.quantity != null ? doses(fields.quantity) : fields.units ? doses(fields.units) : ''].filter(Boolean).join(' · ');
@@ -238,7 +372,9 @@ async function resolveConflict(keep) {
 	const { key, current } = original.conflict;
 	const drop = new Set([key]);
 	for (const op of original.ops) {
-		if ([op.rev, op.id, op.itemRev, op.fields.item_id].some(value => drop.has(value))) drop.add(op.key);
+		const refs = [op.rev, op.id, op.itemRev, op.fields.item_id, op.prepRev, op.fields.prep_id, op.outputId,
+			...(op.ingredients ?? []).flatMap(g => [g.rev, g.item_id]), ...(op.linked ?? []).flatMap(m => [m.id, m.rev])];
+		if (refs.some(value => drop.has(value) || drop.has(String(value).split(':')[0]))) drop.add(op.key);
 	}
 	if (!confirm(keep ? 'Substituir os campos deste registo no servidor?' :
 		'Descartar ' + drop.size + ' alteração(ões), incluindo as que dependem desta?')) return;
@@ -268,6 +404,7 @@ async function load() {
 		return;
 	}
 	view = project(state);
+	if (!state.consumptions) el('notice').textContent = 'Sincroniza a cópia com a versão 1.19.0 para editar preparações e confirmar consumos.';
 	el('info').textContent = 'Última cópia: ' + new Date(state.saved).toLocaleString('pt-PT') +
 		(state.ops.length ? ' · Por enviar: ' + state.ops.length : ' · Sem alterações pendentes');
 	show();

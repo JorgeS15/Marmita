@@ -28,11 +28,12 @@ import { ValidationError } from './validate.js';
  * @property {string | null} prep_date
  * @property {string | null} prep_status
  * @property {number} thawed
+ * @property {number} deducted
  */
 
 const SELECT = `
 	SELECT p.id, p.date, p.slot, p.position, p.item_id, COALESCE(s.name, p.title) AS title,
-	       p.units, p.status, p.notes, p.person_id,
+	       p.units, p.status, p.notes, p.person_id, p.deducted,
 	       pu.display_name AS person_name, pu.color AS person_color,
 	       cu.display_name AS created_by_name, uu.display_name AS updated_by_name,
 	       s.free AS item_free, s.quantity AS item_quantity, s.archived AS item_archived,
