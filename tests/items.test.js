@@ -64,3 +64,21 @@ test('limite de 999 também no ajuste e na transferência', () => {
 	expect(stock(source).quantity).toBe(1);
 	expect(stock(full).quantity).toBe(999);
 });
+
+test('a transferência procura uma reserva que caiba e respeita a ordem do dia', () => {
+	const src = item({ name: 'Massas', location: 'frigorifico', quantity: 4 });
+	const dinner = meal(src, '2026-10-12');
+	const lunch = addEntry({ item_id: src, title: null, slot: 'almoco', date: '2026-10-12', units: 1, notes: '', person_id: null }, u);
+	const big = addEntry({ item_id: src, title: null, slot: 'jantar', date: '2026-10-13', units: 2, notes: '', person_id: null }, u);
+	const target = moveDoses(src, { units: 1, location: 'congelador', best_before: null }, u);
+	expect([dinner, lunch, big].map(itemOf)).toEqual([target, src, src]);
+	expect(stock(src).free).toBe(0);
+});
+
+test('mover parte de uma reserva indivisível não cria um défice', () => {
+	const src = item({ name: 'Porção', location: 'frigorifico', quantity: 1 });
+	meal(src, '2026-10-12');
+	expect(() => moveDoses(src, { units: 0.5, location: 'congelador', best_before: null }, u)).toThrow(/reserva/);
+	expect(stock(src).quantity).toBe(1);
+	expect(db().prepare("SELECT count(*) n FROM items WHERE name='Porção'").get()?.n).toBe(1);
+});

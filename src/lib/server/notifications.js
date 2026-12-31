@@ -152,7 +152,7 @@ const COMPOSERS = {
 
 	pending(userId, now) {
 		if (!getSettings().confirmations) return null;
-		const rows = listPending(now).filter((e) => e.person_id == null || e.person_id === userId);
+		const rows = listPending(now, '', userId);
 		if (!rows.length) return null;
 		return {
 			title: `Por confirmar (${rows.length})`,

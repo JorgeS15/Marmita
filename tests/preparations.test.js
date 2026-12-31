@@ -302,3 +302,27 @@ test('uma produção excessiva é revertida incluindo os ingredientes', () => {
 	expect(stock(g).quantity).toBe(1);
 	expect(getPreparation(p)?.status).toBe('planned');
 });
+
+test('uma refeição não consumida não ocupa a produção de um local', () => {
+	const id = prep('Distribuição');
+	const skipped = meal(id, { slot: 'pequeno_almoco' });
+	setStatus(skipped, 'skipped', u);
+	meal(id, { slot: 'almoco' });
+	meal(id, { slot: 'jantar' });
+	done(id, { outputs: [{ location: 'frigorifico', units: 1 }, { location: 'congelador', units: 1 }] });
+	const outputs = listOutputs([id]);
+	expect(outputs.map(o => stock(Number(o.item_id)).free)).toEqual([0, 0]);
+	expect(entryRow(skipped).status).toBe('skipped');
+});
+
+test('as datas de um item partilhado são repostas pela ordem inversa da produção', () => {
+	const i = item({ name: 'Lotes', quantity: 2, best_before: '2026-10-04' });
+	const a = prep('Lotes'), b = prep('Lotes');
+	done(a, { outputs: [{ location: 'congelador', units: 1, best_before: '2026-10-03' }] });
+	done(b, { outputs: [{ location: 'congelador', units: 1, best_before: '2026-10-02' }] });
+	expect(() => undoPreparation(a, u)).toThrow(/mais recente/);
+	expect(getItem(i)).toMatchObject({ quantity: 4, best_before: '2026-10-02' });
+	undoPreparation(b, u);
+	undoPreparation(a, u);
+	expect(getItem(i)).toMatchObject({ quantity: 2, best_before: '2026-10-04' });
+});

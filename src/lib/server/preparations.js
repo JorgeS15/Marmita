@@ -232,7 +232,7 @@ export function completePreparation(id, d, userId) {
 			);
 			for (const e of meals) {
 				const target = placed.find((p) => p.left >= e.units - 1e-9) ?? placed.find((p) => p.left > 0) ?? placed[placed.length - 1];
-				target.left = Math.round((target.left - e.units) * 100) / 100;
+				if (e.status !== 'skipped') target.left = Math.round((target.left - e.units) * 100) / 100;
 				const deducted = e.status === 'eaten' ? takeStock(target.itemId, e.units) : 0;
 				db().prepare('UPDATE plan_entries SET item_id = ?, deducted = ? WHERE id = ?').run(target.itemId, deducted, e.id);
 			}
@@ -249,6 +249,9 @@ export function undoPreparation(id, userId) {
 		for (const o of listOutputs([id])) {
 			if (o.item_id == null || o.moved)
 				throw new ValidationError('O destino foi removido ou houve uma transferência. Não é possível desfazer sem afetar outras doses.');
+			// Cada saída guarda as datas em vigor antes da junção ao lote.
+			if (db().prepare('SELECT 1 FROM prep_outputs WHERE item_id=? AND id>?').get(o.item_id, o.id))
+				throw new ValidationError('Outra preparação acrescentou doses a este item. Desfaz primeiro a preparação mais recente.');
 			// Devolve o que as refeições comidas tinham descontado deste item e retira as doses que a preparação lhe somou.
 			const back = /** @type {{ n: number }} */ (
 				db()
@@ -260,8 +263,8 @@ export function undoPreparation(id, userId) {
 				throw new ValidationError('Faltam doses no destino original. A preparação mantém-se concluída.');
 			if (o.prior_dates) {
 				const [before, expiry, applied, until] = JSON.parse(o.prior_dates);
-				db().prepare('UPDATE items SET stored_on=?, best_before=? WHERE id=? AND stored_on IS ? AND best_before IS ? AND NOT EXISTS (SELECT 1 FROM prep_outputs WHERE item_id=? AND id>?)')
-					.run(before, expiry, o.item_id, applied, until, o.item_id, o.id);
+				db().prepare('UPDATE items SET stored_on=?, best_before=? WHERE id=? AND stored_on IS ? AND best_before IS ?')
+					.run(before, expiry, o.item_id, applied, until);
 			}
 		}
 		restoreIngredients(id);

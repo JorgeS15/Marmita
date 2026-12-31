@@ -3,6 +3,20 @@
 Todas as alterações relevantes deste projeto ficam registadas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/) e o projeto usa [Semantic Versioning](https://semver.org/lang/pt-PT/).
 
+## [1.19.3] - 2026-12-31
+
+### Fixed
+
+- A transferência de doses respeita a ordem das refeições no mesmo dia, procura reservas que caibam e reverte o movimento se agravar um défice.
+- As refeições marcadas como não consumidas deixam de ocupar doses ao distribuir uma preparação por vários locais.
+- Ao desfazer preparações que partilham um item, a Marmita exige a ordem inversa da produção para preservar as datas de validade.
+- Os avisos de refeições por confirmar filtram por pessoa antes de aplicar o limite de 100 entradas.
+
+### Changed
+
+- README principal em inglês e [versão completa em português](README.pt-PT.md). A interface continua em português de Portugal.
+- Testes de regressão para transferências, distribuição por locais, reposição de datas e notificações pessoais.
+
 ## [1.19.2] - 2026-12-30
 
 ### Fixed

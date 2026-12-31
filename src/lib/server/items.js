@@ -1,7 +1,7 @@
 import { db, transaction } from './db.js';
 import { ValidationError } from './validate.js';
 import { today } from '$lib/dates.js';
-import { doses } from '$lib/constants.js';
+import { doses, SLOT_VALUES } from '$lib/constants.js';
 
 /**
  * @typedef {object} ItemStock
@@ -170,21 +170,26 @@ export function moveDoses(id, d, userId) {
 			.run(d.units, userId, id);
 
 		db().prepare('UPDATE prep_outputs SET moved=1 WHERE item_id=?').run(id);
-		const latestFirst = d.location === 'congelador';
+		const direction = d.location === 'congelador' ? 'DESC' : 'ASC';
+		const order = SLOT_VALUES.map((slot, i) => "WHEN '" + slot + "' THEN " + i).join(' ');
 		const planned = /** @type {{ id: number, units: number }[]} */ (
 			db()
 				.prepare(
 					`SELECT id, units FROM plan_entries WHERE item_id = ? AND status = 'planned'
-					 ORDER BY date ${latestFirst ? 'DESC' : 'ASC'}, id ${latestFirst ? 'DESC' : 'ASC'}`
+					 ORDER BY date ${direction}, CASE slot ${order} END ${direction}, id ${direction}`
 				)
 				.all(id)
 		);
 		let left = d.units;
 		for (const e of planned) {
-			if (e.units > left + 1e-9) break;
+			if (e.units > left + 1e-9) continue;
 			left -= e.units;
 			db().prepare('UPDATE plan_entries SET item_id = ?, thawed = 0 WHERE id = ?').run(target, e.id);
 		}
+		// A transferência não pode aumentar o défice de reservas na origem.
+		const demand = reserved + planned.reduce((sum, meal) => sum + meal.units, 0);
+		if (left > Math.max(0, src.quantity - demand) + 1e-8)
+			throw new ValidationError('Estas doses fazem parte de uma reserva. Move a dose completa ou ajusta a refeição primeiro.');
 		return target;
 	});
 }

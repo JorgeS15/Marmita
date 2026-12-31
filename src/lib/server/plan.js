@@ -66,9 +66,11 @@ export function getEntry(id) {
 /**
  * Entradas "planned" cujo momento já passou e que esperam confirmação.
  * @param {{ date: string, hour: number }} now
+ * @param {string} [from]
+ * @param {number|null} [person]
  * @returns {PlanEntry[]}
  */
-export function listPending(now, from = '') {
+export function listPending(now, from = '', person = null) {
 	// Slots de hoje cuja hora-limite já passou.
 	const passed = Object.entries(SLOT_DEADLINE_HOUR)
 		.filter(([, hour]) => now.hour >= hour)
@@ -78,8 +80,8 @@ export function listPending(now, from = '') {
 		: '';
 	return /** @type {any} */ (
 		db()
-			.prepare(`${SELECT} WHERE p.status = 'planned' AND p.date >= ? AND (p.date < ? ${todayClause}) ${ORDER} LIMIT 100`)
-			.all(from, now.date, ...(passed.length ? [now.date, ...passed] : []))
+			.prepare(`${SELECT} WHERE p.status = 'planned' AND p.date >= ? AND (? IS NULL OR p.person_id IS NULL OR p.person_id = ?) AND (p.date < ? ${todayClause}) ${ORDER} LIMIT 100`)
+			.all(from, person, person, now.date, ...(passed.length ? [now.date, ...passed] : []))
 	);
 }
 
